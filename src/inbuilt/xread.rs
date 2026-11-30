@@ -33,7 +33,31 @@ pub fn xread(input_arg: Vec<String>, xadd_ids: &Arc<Mutex<HashMap<String, Vec<St
     if input_arg[1] == "BLOCK" {
         helper::set_timeout(|| {}, input_arg[2].parse::<u64>().unwrap_or(0));
 
-        input_arg.get(3..).map(|args| xread(args.to_vec(), xadd_ids)).flatten();
+        for element in input_arg.iter().enumerate() {
+            if element.0 == 0 || element.0 == 1 {
+                continue;
+            }
+            if element.0 % 2 == 0 {
+                let stream_key = &element.1;
+                let min_id_str = &input_arg[element.0 + 1];
+                let Some(min_id) = parse_id(min_id_str) else {
+                    continue;
+                };
+
+                let lock = xadd_ids.lock().unwrap();
+                if let Some(entries_flat) = lock.get(stream_key) {
+                    for i in (0..entries_flat.len()).step_by(2) {
+                        let entry_id = &entries_flat[i];
+                        if let Some(parsed_entry_id) = parse_id(entry_id) {
+                            if parsed_entry_id > min_id {
+                                return xread(input_arg.clone(), xadd_ids);
+                            }
+                        }
+                    }
+                }
+            }
+
+        }
     }
 
     let mid = rest.len() / 2;
