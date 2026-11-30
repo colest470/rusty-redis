@@ -29,7 +29,7 @@ pub fn xread(input_arg: Vec<String>, xadd_ids: &Arc<Mutex<HashMap<String, Vec<St
     println!("{:?}", rest);
 
     if input_arg[1] == String::from("block") {
-        rest = &input_arg[3..];
+        rest = &input_arg[4..];
         println!("{:?}", rest);
         helper::set_timeout(|| {}, input_arg[2].parse::<u64>().unwrap_or(0));
     }
