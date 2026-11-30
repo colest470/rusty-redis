@@ -25,14 +25,15 @@ pub fn xread(input_arg: Vec<String>, xadd_ids: &Arc<Mutex<HashMap<String, Vec<St
         return Some("*-1\r\n".to_string());
     }
 
-    let mut rest = &input_arg[3..];
-    println!("{:?}", rest);
+    let mut rest = &input_arg[2..];
 
     if input_arg[1] == String::from("block") {
-        rest = &input_arg[5..];
+        rest = &input_arg[..];
         println!("{:?}", rest);
         helper::set_timeout(|| {}, input_arg[2].parse::<u64>().unwrap_or(0));
     }
+
+    println!("{:?}", rest);
 
     if rest.is_empty() || rest.len() % 2 != 0 {
         return Some("*-1\r\n".to_string());
