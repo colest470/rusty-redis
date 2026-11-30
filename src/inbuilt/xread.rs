@@ -34,8 +34,9 @@ pub fn xread(input_arg: Vec<String>, xadd_ids: &Arc<Mutex<HashMap<String, Vec<St
         input_arg[2..].to_vec();
         println!("Blocking for {:?} ms", input_arg);
         helper::set_timeout(|| {}, input_arg[2].parse::<u64>().unwrap_or(0));
+
+        println!("{:?}", rest);
     }
-    println!("{:?}", input_arg);
 
     let mid = rest.len() / 2;
     let keys = &rest[..mid];
