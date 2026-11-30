@@ -30,6 +30,8 @@ pub fn xread(input_arg: Vec<String>, xadd_ids: &Arc<Mutex<HashMap<String, Vec<St
         return Some("*-1\r\n".to_string());
     }
 
+    println!("{:?}", input_arg);
+
     if input_arg[1] == String::from("block") {
         input_arg[2..].to_vec();
         println!("Blocking for {:?} ms", input_arg);
