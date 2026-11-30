@@ -32,6 +32,8 @@ pub fn xread(input_arg: Vec<String>, xadd_ids: &Arc<Mutex<HashMap<String, Vec<St
 
     if input_arg[1] == "BLOCK" {
         helper::set_timeout(|| {}, input_arg[2].parse::<u64>().unwrap_or(0));
+
+        input_arg.get(3..).map(|args| xread(args.to_vec(), xadd_ids)).flatten();
     }
 
     let mid = rest.len() / 2;
