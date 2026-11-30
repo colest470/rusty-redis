@@ -1,3 +1,6 @@
+use std::time::{Duration};
+use std::thread;
+
 pub fn parse_command(input: &[u8]) -> Option<Vec<String>> {
     let mut parts = input.split(|&b| b == b'\n');
 
@@ -28,4 +31,14 @@ pub fn parse_command(input: &[u8]) -> Option<Vec<String>> {
 
 fn strip_cr(line: &[u8]) -> &[u8] {
     if line.last() == Some(&b'\r') { &line[..line.len() - 1] } else { line }
+}
+
+pub fn set_timeout<F>(callback: F, delay_ms: u64)
+where
+    F: FnOnce() + Send + 'static,
+{
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(delay_ms));
+        callback();
+    });
 }

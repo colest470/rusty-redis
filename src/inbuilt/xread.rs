@@ -1,5 +1,7 @@
 use std::{collections::HashMap, sync::{Arc, Mutex}};
 
+use crate::helper;
+
 fn parse_id(id: &str) -> Option<(u128, u128)> {
     let (ms_str, seq_str) = id.split_once('-')?;
     Some((ms_str.parse().ok()?, seq_str.parse().ok()?))
@@ -26,6 +28,10 @@ pub fn xread(input_arg: Vec<String>, xadd_ids: &Arc<Mutex<HashMap<String, Vec<St
     let rest = &input_arg[2..];
     if rest.is_empty() || rest.len() % 2 != 0 {
         return Some("*-1\r\n".to_string());
+    }
+
+    if input_arg[1] == "BLOCK" {
+        helper::set_timeout(|| {}, input_arg[2].parse::<u64>().unwrap_or(0));
     }
 
     let mid = rest.len() / 2;

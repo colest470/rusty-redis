@@ -58,7 +58,7 @@ pub fn set_get(set_args: Vec<String>, set_hash: &Arc<Mutex<HashMap<String, Strin
             for (key, val, expiry_ms) in assignments {
                 if let Some(ms) = expiry_ms {
                     let map = Arc::clone(set_hash);
-                    set_timeout(move || {
+                    helper::set_timeout(move || {
                         let mut guard = map.lock().unwrap();
                         if guard.get(&key).map(String::as_str) == Some(val.as_str()) {
                             guard.remove(&key);
@@ -86,14 +86,4 @@ pub fn set_get(set_args: Vec<String>, set_hash: &Arc<Mutex<HashMap<String, Strin
 
 fn is_flag(token: &str) -> bool {
     matches!(token.to_uppercase().as_str(), "EX" | "PX")
-}
-
-fn set_timeout<F>(callback: F, delay_ms: u64)
-where
-    F: FnOnce() + Send + 'static,
-{
-    thread::spawn(move || {
-        thread::sleep(Duration::from_millis(delay_ms));
-        callback();
-    });
 }
