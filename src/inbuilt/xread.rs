@@ -33,7 +33,7 @@ if input_arg.get(1).map(String::as_str) == Some("block") {
         .and_then(|s| s.parse::<u64>().ok())
         .unwrap_or(0);
 
-    rest = input_arg.get(3..).unwrap_or(&[]);
+    rest = input_arg.get(4..).unwrap_or(&[]);
     println!("{:?}", rest);
     helper::set_timeout(|| {}, timeout_ms);
 }
