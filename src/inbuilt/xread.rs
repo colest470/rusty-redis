@@ -26,6 +26,7 @@ pub fn xread(input_arg: Vec<String>, xadd_ids: &Arc<Mutex<HashMap<String, Vec<St
     }
 
     let mut rest = &input_arg[2..];
+    println!("{:?}", rest);
 
     if input_arg[1] == String::from("block") {
         rest = &input_arg[3..];
