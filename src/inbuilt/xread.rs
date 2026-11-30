@@ -15,61 +15,72 @@ fn encode_entry(entry_id: &str, kvs: &[String]) -> String {
         kvs_resp.push_str(&encode_bulk_string(item));
     }
 
-    format!(
-        "*2\r\n{}{}",
-        encode_bulk_string(entry_id),
-        kvs_resp
-    )
+    format!("*2\r\n{}{}", encode_bulk_string(entry_id), kvs_resp)
 }
 
 pub fn xread(input_arg: Vec<String>, xadd_ids: &Arc<Mutex<HashMap<String, Vec<String>>>>) -> Option<String> {
-    if input_arg.len() < 4 {
+    if input_arg.len() < 4 || !input_arg[1].eq_ignore_ascii_case("streams") {
         return Some("*-1\r\n".to_string());
     }
 
-    let stream_key = &input_arg[2];
-    let min_id = parse_id(&input_arg[3])?;
+    let rest = &input_arg[2..];
+    if rest.is_empty() || rest.len() % 2 != 0 {
+        return Some("*-1\r\n".to_string());
+    }
+
+    let mid = rest.len() / 2;
+    let keys = &rest[..mid];
+    let ids = &rest[mid..];
 
     let lock = xadd_ids.lock().unwrap();
-    let entries_flat = match lock.get(stream_key) {
-        Some(v) if !v.is_empty() => v,
-        _ => return Some("*-1\r\n".to_string()),
-    };
+    let mut streams_resp = String::new();
+    let mut stream_count = 0usize;
 
-    // Reconstruct entries: each entry starts with an ID containing '-'
-    // followed by key/value pairs until the next entry ID.
-    let mut matching_entries_resp = String::new();
-    let mut matching_count = 0usize;
+    for (stream_key, min_id_str) in keys.iter().zip(ids.iter()) {
+        let Some(min_id) = parse_id(min_id_str) else {
+            continue;
+        };
 
-    let mut i = 0;
-    while i < entries_flat.len() {
-        let entry_id = &entries_flat[i];
-        let mut j = i + 1;
-        while j < entries_flat.len() && !entries_flat[j].contains('-') {
-            j += 1;
-        }
-        let kvs = &entries_flat[i + 1..j];
+        let Some(entries_flat) = lock.get(stream_key) else {
+            continue;
+        };
 
-        if let Some(parsed_entry_id) = parse_id(entry_id) {
-            if parsed_entry_id > min_id {
-                matching_entries_resp.push_str(&encode_entry(entry_id, kvs));
-                matching_count += 1;
+        let mut matching_entries_resp = String::new();
+        let mut matching_count = 0usize;
+
+        let mut i = 0;
+        while i < entries_flat.len() {
+            let entry_id = &entries_flat[i];
+            let mut j = i + 1;
+            while j < entries_flat.len() && !entries_flat[j].contains('-') {
+                j += 1;
             }
+            let kvs = &entries_flat[i + 1..j];
+
+            if let Some(parsed_entry_id) = parse_id(entry_id) {
+                if parsed_entry_id > min_id {
+                    matching_entries_resp.push_str(&encode_entry(entry_id, kvs));
+                    matching_count += 1;
+                }
+            }
+
+            i = j;
         }
 
-        i = j;
+        if matching_count > 0 {
+            streams_resp.push_str(&format!(
+                "*2\r\n{}*{}\r\n{}",
+                encode_bulk_string(stream_key),
+                matching_count,
+                matching_entries_resp
+            ));
+            stream_count += 1;
+        }
     }
 
-    if matching_count == 0 {
+    if stream_count == 0 {
         return Some("*-1\r\n".to_string());
     }
 
-    let stream_tuple_resp = format!(
-        "*2\r\n{}*{}\r\n{}",
-        encode_bulk_string(stream_key),
-        matching_count,
-        matching_entries_resp
-    );
-
-    Some(format!("*1\r\n{}", stream_tuple_resp))
+    Some(format!("*{}\r\n{}", stream_count, streams_resp))
 }
