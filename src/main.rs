@@ -22,7 +22,6 @@ use inbuilt::{
     set_get::set_get,
     type_checker::type_checker,
     xadd::xadd,
-    xrange::xrange,
 };
 
 #[tokio::main]
