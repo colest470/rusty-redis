@@ -21,7 +21,7 @@ fn encode_entry(entry_id: &str, kvs: &[String]) -> String {
 }
 
 pub fn xread(input_arg: Vec<String>, xadd_ids: &Arc<Mutex<HashMap<String, Vec<String>>>>) -> Option<String> {
-    if input_arg.len() < 4 || !input_arg[1].eq_ignore_ascii_case("streams") {
+    if input_arg.len() < 4 {
         return Some("*-1\r\n".to_string());
     }
 
