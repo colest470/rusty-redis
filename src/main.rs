@@ -13,6 +13,7 @@ mod inbuilt {
     pub mod type_checker;
     pub mod xadd;
     pub mod xrange;
+    pub mod xread;
 }
 
 use inbuilt::{
@@ -21,6 +22,7 @@ use inbuilt::{
     set_get::set_get,
     type_checker::type_checker,
     xadd::xadd,
+    xrange::xrange,
 };
 
 #[tokio::main]
@@ -202,6 +204,21 @@ async fn main() {
                                 match inbuilt::xrange::xrange(input_arg.clone(), &xadd_ids) {
                                     Some(s) => {
                                         let _ =stream.write_all(s.as_bytes()).await;
+                                    },
+                                    None => {
+                                        let _ = stream.write_all("-{}\r\n".as_bytes());
+                                    }
+                                }
+                            },
+                            "XREAD" => {
+                                if input_arg[1] != String::from("STREAMS") {
+                                    let _ = stream.write_all("-ERR command not found".as_bytes()).await;
+                                    return;
+                                }
+
+                                match inbuilt::xrange::xrange(input_arg.clone(), &xadd_ids) {
+                                    Some(s) => {
+                                        let _ = stream.write_all(s.as_bytes()).await;
                                     },
                                     None => {
                                         let _ = stream.write_all("-{}\r\n".as_bytes());
