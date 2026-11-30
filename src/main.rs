@@ -211,8 +211,8 @@ async fn main() {
                                 }
                             },
                             "XREAD" => {
-                                if input_arg[1] != String::from("STREAMS") {
-                                    let _ = stream.write_all("-ERR command not found".as_bytes()).await;
+                                if input_arg[1] != String::from("streams") {
+                                    let _ = stream.write_all("-ERR command not found\r\n".as_bytes()).await;
                                     return;
                                 }
 
