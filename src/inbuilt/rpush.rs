@@ -10,6 +10,7 @@ pub fn rpush (input_arg: Vec<String>, rpush_list: &Arc<Mutex<HashMap<String, Vec
 
     match rpush_lock.get(&input_arg[1]) {
         Some(v) => {
+            println!("{:?}", v);
             rpush_vec = v.clone();
         },
         None => {}
@@ -24,9 +25,7 @@ pub fn rpush (input_arg: Vec<String>, rpush_list: &Arc<Mutex<HashMap<String, Vec
             return Some(format!("{}", rpush_vec.len()));
         },
         None => {
-
+            return None;
         }
     }
-
-    Some(String::from(""))
 }
