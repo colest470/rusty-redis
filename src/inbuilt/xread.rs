@@ -1,7 +1,6 @@
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex},
-};
+use std::{collections::HashMap, sync::{Arc, Mutex}};
+
+use crate::helper;
 
 fn parse_id(id: &str) -> Option<(u128, u128)> {
     let (ms_str, seq_str) = id.split_once('-')?;
@@ -21,10 +20,24 @@ fn encode_entry(entry_id: &str, kvs: &[String]) -> String {
     format!("*2\r\n{}{}", encode_bulk_string(entry_id), kvs_resp)
 }
 
-fn read_streams(
-    rest: &[String],
-    xadd_ids: &Arc<Mutex<HashMap<String, Vec<String>>>>,
-) -> Option<String> {
+pub async fn xread(input_arg: Vec<String>, xadd_ids: &Arc<Mutex<HashMap<String, Vec<String>>>>) -> Option<String> {
+    if input_arg.len() < 4 {
+        return Some("*-1\r\n".to_string());
+    }
+
+    let mut rest = &input_arg[2..];
+
+if input_arg.get(1).map(String::as_str) == Some("block") {
+    let timeout_ms = input_arg
+        .get(2)
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(0);
+
+    rest = input_arg.get(3..).unwrap_or(&[]);
+    println!("{:?}", rest);
+    helper::set_timeout(|| {}, timeout_ms);
+}
+
     if rest.is_empty() || rest.len() % 2 != 0 {
         return Some("*-1\r\n".to_string());
     }
@@ -56,7 +69,6 @@ fn read_streams(
             while j < entries_flat.len() && !entries_flat[j].contains('-') {
                 j += 1;
             }
-
             let kvs = &entries_flat[i + 1..j];
 
             if let Some(parsed_entry_id) = parse_id(entry_id) {
@@ -81,60 +93,8 @@ fn read_streams(
     }
 
     if stream_count == 0 {
-        None
-    } else {
-        Some(format!("*{}\r\n{}", stream_count, streams_resp))
-    }
-}
-
-pub async fn xread(input_arg: Vec<String>, xadd_ids: &Arc<Mutex<HashMap<String, Vec<String>>>>) -> Option<String> {
-    let mut i = 1;
-    let mut timeout_ms: Option<u64> = None;
-    let mut rest: &[String] = &[];
-
-    while i < input_arg.len() {
-        if input_arg[i].eq_ignore_ascii_case("block") {
-            timeout_ms = input_arg
-                .get(i + 1)
-                .and_then(|value| value.parse::<u64>().ok());
-            i += 2;
-        } else if input_arg[i].eq_ignore_ascii_case("streams") {
-            rest = input_arg.get(i + 1..).unwrap_or(&[]);
-            break;
-        } else {
-            i += 1;
-        }
-    }
-
-    if rest.is_empty() || rest.len() % 2 != 0 {
         return Some("*-1\r\n".to_string());
     }
 
-    if let Some(response) = read_streams(rest, xadd_ids) {
-        return Some(response);
-    }
-
-    let Some(timeout_ms) = timeout_ms else {
-        return Some("*-1\r\n".to_string());
-    };
-
-    let deadline = if timeout_ms == 0 {
-        None
-    } else {
-        Some(tokio::time::Instant::now() + tokio::time::Duration::from_millis(timeout_ms))
-    };
-
-    loop {
-        tokio::time::sleep(tokio::time::Duration::from_millis(10)).await;
-
-        if let Some(response) = read_streams(rest, xadd_ids) {
-            return Some(response);
-        }
-
-        if let Some(deadline) = deadline {
-            if tokio::time::Instant::now() >= deadline {
-                return Some("*-1\r\n".to_string());
-            }
-        }
-    }
+    Some(format!("*{}\r\n{}", stream_count, streams_resp))
 }
