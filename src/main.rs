@@ -215,7 +215,7 @@ async fn main() {
                                 //     return;
                                 // }
 
-                                match inbuilt::xread::xread(input_arg.clone(), &xadd_ids) {
+                                match inbuilt::xread::xread(input_arg.clone(), &xadd_ids).await {
                                     Some(s) => {
                                         let _ = stream.write_all(s.as_bytes()).await;
                                     },

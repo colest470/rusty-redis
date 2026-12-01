@@ -1,8 +1,6 @@
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
-    thread,
-    time::{Duration, Instant},
 };
 
 fn parse_id(id: &str) -> Option<(u128, u128)> {
@@ -89,7 +87,7 @@ fn read_streams(
     }
 }
 
-pub fn xread(input_arg: Vec<String>, xadd_ids: &Arc<Mutex<HashMap<String, Vec<String>>>>) -> Option<String> {
+pub async fn xread(input_arg: Vec<String>, xadd_ids: &Arc<Mutex<HashMap<String, Vec<String>>>>) -> Option<String> {
     let mut i = 1;
     let mut timeout_ms: Option<u64> = None;
     let mut rest: &[String] = &[];
@@ -123,18 +121,18 @@ pub fn xread(input_arg: Vec<String>, xadd_ids: &Arc<Mutex<HashMap<String, Vec<St
     let deadline = if timeout_ms == 0 {
         None
     } else {
-        Some(Instant::now() + Duration::from_millis(timeout_ms))
+        Some(tokio::time::Instant::now() + tokio::time::Duration::from_millis(timeout_ms))
     };
 
     loop {
-        thread::sleep(Duration::from_millis(10));
+        tokio::time::sleep(tokio::time::Duration::from_millis(10)).await;
 
         if let Some(response) = read_streams(rest, xadd_ids) {
             return Some(response);
         }
 
         if let Some(deadline) = deadline {
-            if Instant::now() >= deadline {
+            if tokio::time::Instant::now() >= deadline {
                 return Some("*-1\r\n".to_string());
             }
         }
