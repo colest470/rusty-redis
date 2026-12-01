@@ -87,6 +87,44 @@ fn read_streams(
     }
 }
 
+fn resolve_dollar_ids(
+    rest: &mut [String],
+    xadd_ids: &Arc<Mutex<HashMap<String, Vec<String>>>>,
+) {
+    let mid = rest.len() / 2;
+    let stream_keys: Vec<String> = rest[..mid].to_vec();
+
+    let lock = xadd_ids.lock().unwrap();
+
+    for i in mid..rest.len() {
+        if rest[i] != "$" {
+            continue;
+        }
+
+        let stream_key = &stream_keys[i - mid];
+
+        let mut max_id = (0u128, 0u128);
+
+        if let Some(entries_flat) = lock.get(stream_key) {
+            let mut j = 0;
+            while j < entries_flat.len() {
+                if let Some(id) = parse_id(&entries_flat[j]) {
+                    if id > max_id {
+                        max_id = id;
+                    }
+                }
+
+                j += 1;
+                while j < entries_flat.len() && !entries_flat[j].contains('-') {
+                    j += 1;
+                }
+            }
+        }
+
+        rest[i] = format!("{}-{}", max_id.0, max_id.1);
+    }
+}
+
 pub async fn xread(input_arg: Vec<String>, xadd_ids: &Arc<Mutex<HashMap<String, Vec<String>>>>) -> Option<String> {
     let mut i = 1;
     let mut timeout_ms: Option<u64> = None;
@@ -110,7 +148,12 @@ pub async fn xread(input_arg: Vec<String>, xadd_ids: &Arc<Mutex<HashMap<String, 
         return Some("*-1\r\n".to_string());
     }
 
-    if let Some(response) = read_streams(rest, xadd_ids) {
+    // Resolve $ only once, when this XREAD command arrives. Subsequent polling
+    // must keep the original stream snapshot instead of treating $ as a new ID.
+    let mut snapshot_rest = rest.to_vec();
+    resolve_dollar_ids(&mut snapshot_rest, xadd_ids);
+
+    if let Some(response) = read_streams(&snapshot_rest, xadd_ids) {
         return Some(response);
     }
 
@@ -127,7 +170,7 @@ pub async fn xread(input_arg: Vec<String>, xadd_ids: &Arc<Mutex<HashMap<String, 
     loop {
         tokio::time::sleep(tokio::time::Duration::from_millis(10)).await;
 
-        if let Some(response) = read_streams(rest, xadd_ids) {
+        if let Some(response) = read_streams(&snapshot_rest, xadd_ids) {
             return Some(response);
         }
 
