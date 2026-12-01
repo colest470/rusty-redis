@@ -30,6 +30,7 @@ async fn main() {
 
     let set_hash: Arc<Mutex<HashMap<String, String>>> = Arc::new(Mutex::new(HashMap::new()));
     let xadd_ids: Arc<Mutex<HashMap<String, Vec<String>>>> = Arc::new(Mutex::new(HashMap::new()));
+    let rpush_list: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
 
     loop {
         let (mut stream, peer) = listener.accept().await.unwrap();
@@ -210,11 +211,6 @@ async fn main() {
                                 }
                             },
                             "XREAD" => {
-                                // if input_arg[1] != String::from("streams") {
-                                //     let _ = stream.write_all("-ERR command not found\r\n".as_bytes()).await;
-                                //     return;
-                                // }
-
                                 match inbuilt::xread::xread(input_arg.clone(), &xadd_ids).await {
                                     Some(s) => {
                                         let _ = stream.write_all(s.as_bytes()).await;
@@ -223,6 +219,9 @@ async fn main() {
                                         let _ = stream.write_all("-{}\r\n".as_bytes());
                                     }
                                 }
+                            }
+                            "RPUSH" => {
+                                
                             }
                             _ => {
                                 let response = format!("-ERR unknown command '{}'\r\n",command);
