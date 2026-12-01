@@ -14,6 +14,7 @@ mod inbuilt {
     pub mod xadd;
     pub mod xrange;
     pub mod xread;
+    pub mod rpush;
 }
 
 use inbuilt::{
@@ -24,19 +25,22 @@ use inbuilt::{
     xadd::xadd,
 };
 
+use crate::inbuilt::rpush;
+
 #[tokio::main]
 async fn main() {
     let listener = TcpListener::bind("127.0.0.1:6379").await.unwrap();
 
     let set_hash: Arc<Mutex<HashMap<String, String>>> = Arc::new(Mutex::new(HashMap::new()));
     let xadd_ids: Arc<Mutex<HashMap<String, Vec<String>>>> = Arc::new(Mutex::new(HashMap::new()));
-    let rpush_list: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let rpush_list: Arc<Mutex<HashMap<String, Vec<String>>>> = Arc::new(Mutex::new(HashMap::new()));
 
     loop {
         let (mut stream, peer) = listener.accept().await.unwrap();
 
         let set_hash = Arc::clone(&set_hash);
         let xadd_ids = Arc::clone(&xadd_ids);
+        let rpush_list = Arc::clone(&rpush_list);
 
         tokio::spawn(async move {
             let mut is_multi = false;
@@ -221,7 +225,14 @@ async fn main() {
                                 }
                             }
                             "RPUSH" => {
-                                
+                                match rpush::rpush(input_arg.clone(), &rpush_list) {
+                                    Some(s) => {
+                                        let _ = stream.write_all(s.as_bytes());
+                                    },
+                                    None => {
+                                        let _ = stream.write_all("-{}\r\n".as_bytes());
+                                    }
+                                }
                             }
                             _ => {
                                 let response = format!("-ERR unknown command '{}'\r\n",command);
