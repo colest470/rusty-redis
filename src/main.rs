@@ -14,6 +14,7 @@ mod inbuilt {
     pub mod xadd;
     pub mod xrange;
     pub mod xread;
+    pub mod lrange;
     pub mod rpush;
 }
 
@@ -23,9 +24,8 @@ use inbuilt::{
     set_get::set_get,
     type_checker::type_checker,
     xadd::xadd,
+    lrange::lrange,
 };
-
-use crate::inbuilt::rpush;
 
 #[tokio::main]
 async fn main() {
@@ -225,13 +225,22 @@ async fn main() {
                                 }
                             }
                             "RPUSH" => {
-                                match rpush::rpush(input_arg.clone(), &rpush_list) {
+                                match inbuilt::rpush::rpush(input_arg.clone(), &rpush_list) {
                                     Some(s) => {
-                                        println!("Main: {}", s);
                                         let _ = stream.write_all(s.as_bytes()).await;
                                     },
                                     None => {
                                         let _ = stream.write_all("-{}\r\n".as_bytes()).await;
+                                    }
+                                }
+                            },
+                            "LRANGE" => {
+                                match lrange(input_arg, &rpush_list) {
+                                    Some(_s) => {
+
+                                    },
+                                    None => {
+                                        
                                     }
                                 }
                             }

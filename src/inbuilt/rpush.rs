@@ -21,8 +21,6 @@ pub fn rpush (input_arg: Vec<String>, rpush_list: &Arc<Mutex<HashMap<String, Vec
 
     match rpush_lock.insert(input_arg[1].clone(), rpush_vec.clone()) {
         Some(_v) => {
-            println!("_v: {:?}", _v);
-            println!("{:?}", rpush_vec);
             return Some(format!(":{}\r\n", rpush_vec.len()));
         },
         None => {
