@@ -25,7 +25,7 @@ fn format_string(v: Vec<String>) -> String {
     let mut final_string = format!("*{}\r\n", length);
 
     for element in v {
-        final_string.push_str("$1\r\n");
+        final_string.push_str(format!("${}\r\n", element.len()).as_str());
         final_string.push_str(element.as_str());
         final_string.push_str("\r\n");
     }
