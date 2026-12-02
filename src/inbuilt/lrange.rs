@@ -5,11 +5,16 @@ pub fn lrange(input_arg: Vec<String>, rpush_list: &Arc<Mutex<HashMap<String, Vec
     let rpush_lock = rpush_list.lock().unwrap();
 
     let range_a = input_arg[2].parse::<usize>().unwrap();
-    let range_b = input_arg[3].parse::<usize>().unwrap();
+    let mut range_b = input_arg[3].parse::<usize>().unwrap();
 
     match rpush_lock.get(&input_arg[1]) {
         Some(v) => {
             let v_c = v.clone();
+
+            if range_b >= v_c.len() {
+                range_b = v_c.len() - 1;
+            }
+
             let slice_range = &v_c[range_a..range_b+1];
 
             return Some(format_string(slice_range.to_owned()));
