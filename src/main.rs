@@ -227,10 +227,11 @@ async fn main() {
                             "RPUSH" => {
                                 match rpush::rpush(input_arg.clone(), &rpush_list) {
                                     Some(s) => {
-                                        let _ = stream.write_all(s.as_bytes());
+                                        println!("Main: {}", s);
+                                        let _ = stream.write_all(s.as_bytes()).await;
                                     },
                                     None => {
-                                        let _ = stream.write_all("-{}\r\n".as_bytes());
+                                        let _ = stream.write_all("-{}\r\n".as_bytes()).await;
                                     }
                                 }
                             }
