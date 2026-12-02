@@ -220,7 +220,7 @@ async fn main() {
                                         let _ = stream.write_all(s.as_bytes()).await;
                                     },
                                     None => {
-                                        let _ = stream.write_all("-{}\r\n".as_bytes());
+                                        let _ = stream.write_all("-{}\r\n".as_bytes()).await;
                                     }
                                 }
                             }
