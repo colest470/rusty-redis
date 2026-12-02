@@ -10,7 +10,7 @@ pub fn lrange(input_arg: Vec<String>, rpush_list: &Arc<Mutex<HashMap<String, Vec
     match rpush_lock.get(&input_arg[1]) {
         Some(v) => {
             let v_c = v.clone();
-            let slice_range = &v_c[range_a..range_b];
+            let slice_range = &v_c[range_a..range_b+1];
 
             return Some(format_string(slice_range.to_owned()));
         },
