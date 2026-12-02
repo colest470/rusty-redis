@@ -236,11 +236,11 @@ async fn main() {
                             },
                             "LRANGE" => {
                                 match lrange(input_arg, &rpush_list) {
-                                    Some(_s) => {
-
+                                    Some(s) => {
+                                        let _ = stream.write_all(s.as_bytes()).await;
                                     },
                                     None => {
-                                        
+                                        let _ = stream.write_all("-{}\r\n".as_bytes()).await;
                                     }
                                 }
                             }
