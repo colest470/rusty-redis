@@ -29,7 +29,5 @@ fn format_string(v: Vec<String>) -> String {
         final_string.push_str(element.as_str());
         final_string.push_str("\r\n");
     }
-
-    println!("{}", final_string);
     final_string
 }
