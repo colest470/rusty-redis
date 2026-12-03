@@ -12,7 +12,9 @@ pub fn lpush (input_arg: Vec<String>, rpush_list: &Arc<Mutex<HashMap<String, Vec
 
     match rpush_lock.get(&input_arg[1]) {
         Some(v) => {
-            rpush_vec = v.clone();
+            for element in v {
+                rpush_vec.push(element.clone());
+            }
         },
         None => {}
     }
