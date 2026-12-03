@@ -5,9 +5,12 @@ pub fn lpop(input_arg: Vec<String>, rpush_list: &Arc<Mutex<HashMap<String, Vec<S
     let mut rpush_lock = rpush_list.lock().unwrap();
 
     if input_arg.len() == 2 {
-        match rpush_lock.get(&input_arg[1]) {
+        match rpush_lock.get_mut(&input_arg[1]) {
             Some(v) => {
-                let res = v[0].clone();
+                if v.is_empty() {
+                    return Some(String::from("$-1\r\n"));
+                }
+                let res = v.remove(0); 
                 return Some(format!("${}\r\n{}\r\n", res.len(), res));
             },
             None => {
@@ -38,15 +41,7 @@ pub fn lpop(input_arg: Vec<String>, rpush_list: &Arc<Mutex<HashMap<String, Vec<S
                 }
                 let take = count.min(v.len());
                 let popped: Vec<String> = v.drain(0..take).collect();
-
-                match rpush_lock.insert(input_arg[1].clone(), popped.clone()) {
-                    Some(_s) => {
-                        return Some(format_string(popped));
-                    },
-                    None => {
-                        return None;
-                    }
-                }
+                return Some(format_string(popped));
             },
             None => {
                 return Some(String::from("*-1\r\n"));
