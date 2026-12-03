@@ -10,10 +10,10 @@ pub fn llen(input_arg: Vec<String>, rpush_list: &Arc<Mutex<HashMap<String, Vec<S
         match rpush_loc.get(&input_arg[1].clone()) {
             Some(v) => {
                 let length = v.len();
-                Some(format!(":{}\r\n", length));
+                return Some(format!(":{}\r\n", length));
             },
             None => {
-                Some(String::from(":0\r\n"));
+                return Some(String::from(":0\r\n"));
             }
         }
     }
@@ -23,10 +23,10 @@ pub fn llen(input_arg: Vec<String>, rpush_list: &Arc<Mutex<HashMap<String, Vec<S
 
     match rpush(input_arg2, rpush_list) {
         Some(s) => {
-            Some(s)
+            return Some(s);
         },
         None => {
-            None
+            return None;
         }
     }
 }
