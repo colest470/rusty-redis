@@ -6,7 +6,7 @@ use crate::inbuilt::rpush::rpush;
 pub fn llen(input_arg: Vec<String>, rpush_list: &Arc<Mutex<HashMap<String, Vec<String>>>>) -> Option<String> {
     let rpush_loc = rpush_list.lock().unwrap();
 
-    if input_arg.len() < 2 {
+    if input_arg.len() == 2 {
         match rpush_loc.get(&input_arg[1].clone()) {
             Some(v) => {
                 let length = v.len();
