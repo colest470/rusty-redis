@@ -18,6 +18,7 @@ mod inbuilt {
     pub mod rpush;
     pub mod lpush;
     pub mod llen;
+    pub mod lpop;
 }
 
 use inbuilt::{
@@ -258,6 +259,17 @@ async fn main() {
                             },
                             "LLEN" => {
                                 match inbuilt::llen::llen(input_arg, &rpush_list) {
+                                    Some(s) => {
+                                        println!("{}", s);
+                                        let _ = stream.write_all(s.as_bytes()).await;
+                                    },
+                                    None => {
+                                        let _ = stream.write_all("-{}\r\n".as_bytes()).await;
+                                    }
+                                }
+                            }
+                            "LPOP" => {
+                                match inbuilt::lpop::lpop(input_arg, &rpush_list) {
                                     Some(s) => {
                                         println!("{}", s);
                                         let _ = stream.write_all(s.as_bytes()).await;
