@@ -259,6 +259,7 @@ async fn main() {
                             "LLEN" => {
                                 match inbuilt::llen::llen(input_arg, &rpush_list) {
                                     Some(s) => {
+                                        println!("{}", s);
                                         let _ = stream.write_all(s.as_bytes()).await;
                                     },
                                     None => {
