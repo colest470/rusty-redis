@@ -15,6 +15,7 @@ pub fn lpush (input_arg: Vec<String>, rpush_list: &Arc<Mutex<HashMap<String, Vec
             for element in v {
                 rpush_vec.push(element.clone());
             }
+            rpush_vec.reverse();
         },
         None => {}
     }
