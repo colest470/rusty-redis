@@ -10,12 +10,13 @@ pub fn lpush (input_arg: Vec<String>, rpush_list: &Arc<Mutex<HashMap<String, Vec
         rpush_vec.push(element.clone());
     }
 
+    rpush_vec.reverse();
+
     match rpush_lock.get(&input_arg[1]) {
         Some(v) => {
             for element in v {
                 rpush_vec.push(element.clone());
             }
-            rpush_vec.reverse();
         },
         None => {}
     }
