@@ -38,7 +38,15 @@ pub fn lpop(input_arg: Vec<String>, rpush_list: &Arc<Mutex<HashMap<String, Vec<S
                 }
                 let take = count.min(v.len());
                 let popped: Vec<String> = v.drain(0..take).collect();
-                return Some(format_string(popped));
+
+                match rpush_lock.insert(input_arg[1].clone(), popped.clone()) {
+                    Some(_s) => {
+                        return Some(format_string(popped));
+                    },
+                    None => {
+                        return None;
+                    }
+                }
             },
             None => {
                 return Some(String::from("*-1\r\n"));
