@@ -16,6 +16,7 @@ mod inbuilt {
     pub mod xread;
     pub mod lrange;
     pub mod rpush;
+    pub mod lpush;
 }
 
 use inbuilt::{
@@ -243,7 +244,17 @@ async fn main() {
                                         let _ = stream.write_all("-{}\r\n".as_bytes()).await;
                                     }
                                 }
-                            }
+                            },
+                            "LPUSH" => {
+                                match inbuilt::lpush::lpush(input_arg, &rpush_list){
+                                    Some(s) => {
+                                        let _ = stream.write_all(s.as_bytes()).await;
+                                    },
+                                    None => {
+                                        let _ = stream.write_all("-{}\r\n".as_bytes()).await;
+                                    }
+                                }
+                            },
                             _ => {
                                 let response = format!("-ERR unknown command '{}'\r\n",command);
 
