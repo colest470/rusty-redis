@@ -17,6 +17,7 @@ mod inbuilt {
     pub mod lrange;
     pub mod rpush;
     pub mod lpush;
+    pub mod llen;
 }
 
 use inbuilt::{
@@ -255,6 +256,16 @@ async fn main() {
                                     }
                                 }
                             },
+                            "LLEN" => {
+                                match inbuilt::llen::llen(input_arg, &rpush_list) {
+                                    Some(s) => {
+                                        let _ = stream.write_all(s.as_bytes()).await;
+                                    },
+                                    None => {
+                                        let _ = stream.write_all("-{}\r\n".as_bytes()).await;
+                                    }
+                                }
+                            }
                             _ => {
                                 let response = format!("-ERR unknown command '{}'\r\n",command);
 
