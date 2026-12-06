@@ -21,10 +21,7 @@ fn encode_entry(entry_id: &str, kvs: &[String]) -> String {
     format!("*2\r\n{}{}", encode_bulk_string(entry_id), kvs_resp)
 }
 
-fn read_streams(
-    rest: &[String],
-    xadd_ids: &Arc<Mutex<HashMap<String, Vec<String>>>>,
-) -> Option<String> {
+fn read_streams(rest: &[String],xadd_ids: &Arc<Mutex<HashMap<String, Vec<String>>>>) -> Option<String> {
     if rest.is_empty() || rest.len() % 2 != 0 {
         return Some("*-1\r\n".to_string());
     }

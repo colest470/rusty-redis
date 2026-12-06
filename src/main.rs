@@ -1,7 +1,8 @@
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
+use tokio::sync::oneshot;
 
 mod helper;
 
@@ -19,6 +20,7 @@ mod inbuilt {
     pub mod lpush;
     pub mod llen;
     pub mod lpop;
+    pub mod blpop;
 }
 
 use inbuilt::{
@@ -30,6 +32,8 @@ use inbuilt::{
     lrange::lrange,
 };
 
+pub type Waiters = Arc<Mutex<HashMap<String, VecDeque<oneshot::Sender<String>>>>>;
+
 #[tokio::main]
 async fn main() {
     let listener = TcpListener::bind("127.0.0.1:6379").await.unwrap();
@@ -37,6 +41,7 @@ async fn main() {
     let set_hash: Arc<Mutex<HashMap<String, String>>> = Arc::new(Mutex::new(HashMap::new()));
     let xadd_ids: Arc<Mutex<HashMap<String, Vec<String>>>> = Arc::new(Mutex::new(HashMap::new()));
     let rpush_list: Arc<Mutex<HashMap<String, Vec<String>>>> = Arc::new(Mutex::new(HashMap::new()));
+    let blpop: Waiters = Arc::new(Mutex::new(HashMap::new()));
 
     loop {
         let (mut stream, peer) = listener.accept().await.unwrap();
@@ -44,6 +49,7 @@ async fn main() {
         let set_hash = Arc::clone(&set_hash);
         let xadd_ids = Arc::clone(&xadd_ids);
         let rpush_list = Arc::clone(&rpush_list);
+        let blpop = Arc::clone(&blpop);
 
         tokio::spawn(async move {
             let mut is_multi = false;
@@ -226,17 +232,15 @@ async fn main() {
                                         let _ = stream.write_all("-{}\r\n".as_bytes()).await;
                                     }
                                 }
-                            }
-                            "RPUSH" => {
+                            }"RPUSH" => {
                                 match inbuilt::rpush::rpush(input_arg.clone(), &rpush_list) {
                                     Some(s) => {
                                         let _ = stream.write_all(s.as_bytes()).await;
-                                    },
-                                    None => {
-                                        let _ = stream.write_all("-{}\r\n".as_bytes()).await;
+                                        let _ = inbuilt::blpop::blpop_remove(&blpop, &rpush_list,&input_arg[1]);
                                     }
+                                    None => { let _ = stream.write_all(b"-\r\n").await; }
                                 }
-                            },
+                            }
                             "LRANGE" => {
                                 match lrange(input_arg, &rpush_list) {
                                     Some(s) => {
@@ -276,6 +280,51 @@ async fn main() {
                                     },
                                     None => {
                                         let _ = stream.write_all("-{}\r\n".as_bytes()).await;
+                                    }
+                                }
+                            },
+                            "BLPOP" => {
+                                if input_arg.len() < 3 { /* error */ }
+
+                                let list_name = input_arg[1].clone();
+                                let timeout: u64 = input_arg[2].parse().unwrap_or(0); // 0 = forever
+
+                                let immediate = {
+                                    let mut rl = rpush_list.lock().unwrap();
+                                    rl.get_mut(&list_name).and_then(|v| if v.is_empty() { None } else { Some(v.remove(0)) })
+                                };
+
+                                if let Some(element) = immediate {
+                                    let reply = format!(
+                                        "*2\r\n${}\r\n{}\r\n${}\r\n{}\r\n",
+                                        list_name.len(), list_name, element.len(), element
+                                    );
+                                    let _ = stream.write_all(reply.as_bytes()).await;
+                                    continue;
+                                }
+
+                                let rx = inbuilt::blpop::register_waiter(&blpop, &list_name);
+
+                                let received = if timeout == 0 {
+                                    rx.await.ok()
+                                } else {
+                                    match tokio::time::timeout(std::time::Duration::from_secs(timeout), rx).await {
+                                        Ok(Ok(v)) => Some(v),
+                                        _ => None, // timed out or sender dropped
+                                    }
+                                };
+
+                                match received {
+                                    Some(element) => {
+                                        let reply = format!(
+                                            "*2\r\n${}\r\n{}\r\n${}\r\n{}\r\n",
+                                            list_name.len(), list_name, element.len(), element
+                                        );
+                                        let _ = stream.write_all(reply.as_bytes()).await;
+                                    }
+                                    None => {
+                                        // Timeout: RESP null array.
+                                        let _ = stream.write_all(b"*-1\r\n").await;
                                     }
                                 }
                             }
