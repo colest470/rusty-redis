@@ -284,33 +284,37 @@ async fn main() {
                                 }
                             },
                             "BLPOP" => {
-                                if input_arg.len() < 3 { /* error */ }
-
-                                let list_name = input_arg[1].clone();
-                                let timeout: u64 = input_arg[2].parse().unwrap_or(0); // 0 = forever
-
-                                let immediate = {
-                                    let mut rl = rpush_list.lock().unwrap();
-                                    rl.get_mut(&list_name).and_then(|v| if v.is_empty() { None } else { Some(v.remove(0)) })
-                                };
-
-                                if let Some(element) = immediate {
-                                    let reply = format!(
-                                        "*2\r\n${}\r\n{}\r\n${}\r\n{}\r\n",
-                                        list_name.len(), list_name, element.len(), element
-                                    );
-                                    let _ = stream.write_all(reply.as_bytes()).await;
+                                if input_arg.len() < 3 {
+                                    let _ = stream
+                                        .write_all(b"-ERR wrong number of arguments for 'blpop' command\r\n")
+                                        .await;
                                     continue;
                                 }
 
-                                let rx = inbuilt::blpop::register_waiter(&blpop, &list_name);
+                                let list_name = input_arg[1].clone();
+                                let timeout_secs: f64 = match input_arg[2].parse() {
+                                    Ok(v) if v >= 0.0 => v,
+                                    _ => {
+                                        let _ = stream
+                                            .write_all(b"-ERR timeout is not a float or out of range\r\n")
+                                            .await;
+                                        continue;
+                                    }
+                                };
 
-                                let received = if timeout == 0 {
-                                    rx.await.ok()
-                                } else {
-                                    match tokio::time::timeout(std::time::Duration::from_secs(timeout), rx).await {
-                                        Ok(Ok(v)) => Some(v),
-                                        _ => None, // timed out or sender dropped
+                                let received = match inbuilt::blpop::blpop_subscribe(&blpop, &rpush_list, &list_name) {
+                                    Ok(Some(element)) => Some(element),
+                                    Ok(None) => None,
+                                    Err(rx) => {
+                                        if timeout_secs == 0.0 {
+                                            rx.await.ok()
+                                        } else {
+                                            let dur = std::time::Duration::from_secs_f64(timeout_secs);
+                                            match tokio::time::timeout(dur, rx).await {
+                                                Ok(Ok(v)) => Some(v),
+                                                _ => None,
+                                            }
+                                        }
                                     }
                                 };
 
@@ -318,12 +322,12 @@ async fn main() {
                                     Some(element) => {
                                         let reply = format!(
                                             "*2\r\n${}\r\n{}\r\n${}\r\n{}\r\n",
-                                            list_name.len(), list_name, element.len(), element
+                                            list_name.len(), list_name,
+                                            element.len(), element
                                         );
                                         let _ = stream.write_all(reply.as_bytes()).await;
                                     }
                                     None => {
-                                        // Timeout: RESP null array.
                                         let _ = stream.write_all(b"*-1\r\n").await;
                                     }
                                 }

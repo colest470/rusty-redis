@@ -4,13 +4,7 @@ use tokio::sync::oneshot;
 
 pub type BlpopQueues = Arc<Mutex<HashMap<String, VecDeque<oneshot::Sender<String>>>>>;
 
-/// Register a waiter. Returns the Receiver the caller must await.
-/// If the list already has an element, we hand it back immediately
-/// via an already-satisfied receiver (or the caller can check first).
-pub fn register_waiter(
-    blpop: &BlpopQueues,
-    list_name: &str,
-) -> oneshot::Receiver<String> {
+pub fn register_waiter(blpop: &BlpopQueues, list_name: &str) -> oneshot::Receiver<String> {
     let (tx, rx) = oneshot::channel();
     let mut lock = blpop.lock().unwrap();
     lock.entry(list_name.to_string()).or_default().push_back(tx);
@@ -18,7 +12,6 @@ pub fn register_waiter(
 }
 
 pub fn blpop_remove(blpop: &BlpopQueues, rpush_list: &Arc<Mutex<HashMap<String, Vec<String>>>>, list_name: &str) -> Option<String> {
-    // Lock order: blpop first, then rpush_list. Keep this consistent everywhere.
     let mut blpop_lock = blpop.lock().unwrap();
     let mut rpush_lock = rpush_list.lock().unwrap();
 
