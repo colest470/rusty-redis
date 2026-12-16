@@ -6,6 +6,8 @@ pub fn watch(input_arg: Vec<String>, watch_list: &Arc<Mutex<Vec<String>>>, set_h
         return None;
     }
 
+    println!("{:?}", input_arg);
+
     let set_lock = set_hash.lock().unwrap();
     let mut watch_lock = watch_list.lock().unwrap();
 
