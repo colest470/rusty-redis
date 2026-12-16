@@ -14,11 +14,11 @@ pub fn exec(qued_commands: &mut Vec<String>, set_hash: &Arc<Mutex<HashMap<String
             .map(String::from)
             .collect();
 
-        for (_, element) in watch_lock.iter().enumerate() {
-            if element.clone() == args[1] {
-                return String::from("-1\r\n");
-            }
-        }
+        // for (_, element) in watch_lock.iter().enumerate() {
+        //     if element.clone() == args[1] {
+        //         return String::from("-1\r\n");
+        //     }
+        // }
 
         match args.first().map(String::as_str) {
             Some("SET") => {
