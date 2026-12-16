@@ -95,7 +95,7 @@ async fn main() {
 
                             is_multi = false;
 
-                            let reply = inbuilt::exec::exec(&mut qued_commands, &set_hash);
+                            let reply = inbuilt::exec::exec(&mut qued_commands, &set_hash, &watch_list);
 
                             let _ = stream.write_all( reply.as_bytes()).await;
                              

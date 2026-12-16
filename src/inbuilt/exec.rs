@@ -4,14 +4,21 @@ use std::sync::{Arc, Mutex};
 use super::increment::increment;
 use super::set_get::set_get;
 
-pub fn exec(qued_commands: &mut Vec<String>, set_hash: &Arc<Mutex<HashMap<String, String>>>) -> String {
+pub fn exec(qued_commands: &mut Vec<String>, set_hash: &Arc<Mutex<HashMap<String, String>>>, watch_list: &Arc<Mutex<Vec<String>>>) -> String {
     let mut out = format!("*{}\r\n", qued_commands.len());
+    let watch_lock = watch_list.lock().unwrap();
 
     for line in qued_commands.drain(..) {
         let args: Vec<String> = line
             .split_whitespace()
             .map(String::from)
             .collect();
+
+        for (_, element) in watch_lock.iter().enumerate() {
+            if element.clone() == args[1] {
+                return String::from("-1\r\n");
+            }
+        }
 
         match args.first().map(String::as_str) {
             Some("SET") => {
