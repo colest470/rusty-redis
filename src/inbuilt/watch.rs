@@ -11,7 +11,8 @@ pub fn watch(input_arg: Vec<String>, watch_list: &Arc<Mutex<Vec<String>>>, _set_
     // let set_lock = set_hash.lock().unwrap();
     let mut watch_lock = watch_list.lock().unwrap();
 
-    watch_lock.push(input_arg[1]);
+    watch_lock.push(input_arg[1].clone());
+    Some(String::from("+OK\r\n"))
 
     // match set_lock.get(&input_arg[1]) {
     //     Some(s) => {
