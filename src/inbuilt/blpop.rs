@@ -47,11 +47,8 @@ pub fn blpop_subscribe(
 
 /// Called by RPUSH after appending. Hands the popped element to the
 /// longest-waiting live client on this list, if any.
-pub fn blpop_remove(
-    blpop: &BlpopQueues,
-    rpush_list: &Arc<Mutex<HashMap<String, Vec<String>>>>,
-    list_name: &str,
-) -> Option<String> {
+
+pub fn blpop_remove(blpop: &BlpopQueues, rpush_list: &Arc<Mutex<HashMap<String, Vec<String>>>>, list_name: &str) -> Option<String> {
     let mut blpop_lock = blpop.lock().unwrap();
     let mut rpush_lock = rpush_list.lock().unwrap();
 

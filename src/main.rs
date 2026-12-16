@@ -21,6 +21,7 @@ mod inbuilt {
     pub mod llen;
     pub mod lpop;
     pub mod blpop;
+    pub  mod watch;
 }
 
 use inbuilt::{
@@ -42,6 +43,7 @@ async fn main() {
     let xadd_ids: Arc<Mutex<HashMap<String, Vec<String>>>> = Arc::new(Mutex::new(HashMap::new()));
     let rpush_list: Arc<Mutex<HashMap<String, Vec<String>>>> = Arc::new(Mutex::new(HashMap::new()));
     let blpop: Waiters = Arc::new(Mutex::new(HashMap::new()));
+    let watch_list: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
 
     loop {
         let (mut stream, peer) = listener.accept().await.unwrap();
@@ -50,6 +52,7 @@ async fn main() {
         let xadd_ids = Arc::clone(&xadd_ids);
         let rpush_list = Arc::clone(&rpush_list);
         let blpop = Arc::clone(&blpop);
+        let watch_list = Arc::clone(&watch_list);
 
         tokio::spawn(async move {
             let mut is_multi = false;
@@ -271,7 +274,7 @@ async fn main() {
                                         let _ = stream.write_all("-{}\r\n".as_bytes()).await;
                                     }
                                 }
-                            }
+                            },
                             "LPOP" => {
                                 match inbuilt::lpop::lpop(input_arg, &rpush_list) {
                                     Some(s) => {
@@ -327,6 +330,16 @@ async fn main() {
                                         );
                                         let _ = stream.write_all(reply.as_bytes()).await;
                                     }
+                                    None => {
+                                        let _ = stream.write_all(b"*-1\r\n").await;
+                                    }
+                                }
+                            },
+                            "WATCH" => {
+                                match inbuilt::watch::watch(input_arg, &watch_list, &set_hash) {
+                                    Some(s) => {
+                                        let _ = stream.write_all(s.as_bytes()).await;
+                                    },
                                     None => {
                                         let _ = stream.write_all(b"*-1\r\n").await;
                                     }
