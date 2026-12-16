@@ -121,11 +121,9 @@ async fn main() {
                                 &mut qued_commands
                             );
 
-                            let response = format!("+QUEUED\r\n");
-
                             println!("{result}");
 
-                            if stream.write_all(response.as_bytes()).await.is_err() {
+                            if stream.write_all(result.as_bytes()).await.is_err() {
                                 return;
                             }
 
