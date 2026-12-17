@@ -3,6 +3,7 @@ use tokio::net::TcpListener;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use tokio::sync::oneshot;
+use std::env;
 
 mod helper;
 
@@ -38,6 +39,10 @@ pub type Waiters = Arc<Mutex<HashMap<String, VecDeque<oneshot::Sender<String>>>>
 
 #[tokio::main]
 async fn main() {
+    let args: Vec<_> = env::args().collect();
+
+    println!("{:?}", args);
+
     let listener = TcpListener::bind("127.0.0.1:6379").await.unwrap();
 
     let set_hash: Arc<Mutex<HashMap<String, String>>> = Arc::new(Mutex::new(HashMap::new()));
