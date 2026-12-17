@@ -149,7 +149,8 @@ async fn main() {
 
                         match command {
                             "INFO" => {
-                                let _ = stream.write_all(inbuilt::info::info().as_bytes()).await;
+                                let reply = inbuilt::info::info(&input_arg);
+                                let _ = stream.write_all(reply.as_bytes()).await;
                             }
                             "PING" => {
                                 if stream.write_all(b"+PONG\r\n").await.is_err() {

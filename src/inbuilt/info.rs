@@ -15,9 +15,18 @@ fn detect_redis_version() -> String {
     "0.0.0".to_string()
 }
 
-pub fn info() -> String {
-    let version = detect_redis_version();
-    let body = format!("${}\r\nredis_version:{}\r\n", version.len(), version);
-    
+pub fn info(input_args: &[String]) -> String {
+    let section = input_args
+        .get(1)
+        .map(|value| value.to_ascii_lowercase());
+
+    let body = match section.as_deref() {
+        Some("replication") | None => {
+            let version = detect_redis_version();
+            format!("role:master\r\nredis_version:{}", version)
+        }
+        _ => String::new(),
+    };
+
     format!("${}\r\n{}\r\n", body.len(), body)
 }
