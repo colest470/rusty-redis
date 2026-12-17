@@ -51,7 +51,7 @@ async fn main() {
         }
     }
 
-    duplicate_port.split_whitespace().last();
+    duplicate_port.split_whitespace().last().map(str::to_string);
     println!("Duplicate port: {}", duplicate_port);
 
     let port = args
