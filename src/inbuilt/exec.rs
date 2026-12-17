@@ -18,8 +18,10 @@ pub fn exec(qued_commands: &mut Vec<String>, set_hash: &Arc<Mutex<HashMap<String
 
         for (_, element) in watch_lock.iter().enumerate() {
             println!("{:?} {:?}", element, args);
-            if element.clone() == args[1] {
-                return String::from("-1\r\n");
+            for (_, arg_element) in args.iter().enumerate() {
+                if element.clone() == arg_element.clone() { // args is a vec
+                    return String::from("*-1\r\n");
+                }
             }
         }
 
