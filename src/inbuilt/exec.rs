@@ -24,6 +24,8 @@ pub fn exec(qued_commands: &mut Vec<String>, set_hash: &Arc<Mutex<HashMap<String
     for (_, element) in qued_commands.iter().enumerate() {
         let arg: Vec<String> = element.split_whitespace().map(String::from).collect();
 
+        println!("{:?} {:?}", watch_lock, qued_commands);
+
         for (_, watch_element) in watch_lock.iter().enumerate() {
             if watch_element.clone() == arg[1] {
                 return String::from("*-1\r\n");
