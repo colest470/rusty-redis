@@ -8,22 +8,34 @@ pub fn exec(qued_commands: &mut Vec<String>, set_hash: &Arc<Mutex<HashMap<String
     let mut out = format!("*{}\r\n", qued_commands.len());
     let watch_lock = watch_list.lock().unwrap();
 
+    // for (_, element) in watch_lock.iter().enumerate() {
+    //     for (_, arg_element) in qued_commands.iter().enumerate() {
+    //         let args: Vec<String> = arg_element
+    //             .split_whitespace()
+    //             .map(String::from)
+    //             .collect();
+
+    //         if element.clone() == arg_element.clone() { // args is a vec
+    //             return String::from("*-1\r\n");
+    //         }
+    //     }
+    // }
+
+    for (_, element) in qued_commands.iter().enumerate() {
+        let arg: Vec<String> = element.split_whitespace().map(String::from).collect();
+
+        for (_, watch_element) in watch_lock.iter().enumerate() {
+            if watch_element.clone() == arg[1] {
+                return String::from("*-1\r\n");
+            }
+        }
+    }
+
     for line in qued_commands.drain(..) {
         let args: Vec<String> = line
             .split_whitespace()
             .map(String::from)
             .collect();
-
-        println!("{:?}", watch_lock);
-
-        for (_, element) in watch_lock.iter().enumerate() {
-            println!("{:?} {:?}", element, args);
-            for (_, arg_element) in args.iter().enumerate() {
-                if element.clone() == arg_element.clone() { // args is a vec
-                    return String::from("*-1\r\n");
-                }
-            }
-        }
 
         match args.first().map(String::as_str) {
             Some("SET") => {
