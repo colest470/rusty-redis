@@ -43,6 +43,16 @@ async fn main() {
     let args: Vec<_> = env::args().collect();
 
     println!("{:?}", args);
+    let mut duplicate_port: String = String::new();
+
+    for (index, element) in args.iter().enumerate() {
+        if *element == "--replicaof" {
+            duplicate_port = args[index + 1].clone();
+        }
+    }
+
+    duplicate_port.split_whitespace().last();
+    println!("Duplicate port: {}", duplicate_port);
 
     let port = args
         .windows(2)
