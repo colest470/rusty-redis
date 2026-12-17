@@ -32,6 +32,7 @@ use inbuilt::{
     xadd::xadd,
     lrange::lrange,
 };
+use inbuilt::watch::{mark_modified, mark_set_modified, KeyVersions};
 
 pub type Waiters = Arc<Mutex<HashMap<String, VecDeque<oneshot::Sender<String>>>>>;
 
@@ -43,7 +44,7 @@ async fn main() {
     let xadd_ids: Arc<Mutex<HashMap<String, Vec<String>>>> = Arc::new(Mutex::new(HashMap::new()));
     let rpush_list: Arc<Mutex<HashMap<String, Vec<String>>>> = Arc::new(Mutex::new(HashMap::new()));
     let blpop: Waiters = Arc::new(Mutex::new(HashMap::new()));
-    let watch_list: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let key_versions: KeyVersions = Arc::new(Mutex::new(HashMap::new()));
 
     loop {
         let (mut stream, peer) = listener.accept().await.unwrap();
@@ -52,11 +53,12 @@ async fn main() {
         let xadd_ids = Arc::clone(&xadd_ids);
         let rpush_list = Arc::clone(&rpush_list);
         let blpop = Arc::clone(&blpop);
-        let watch_list = Arc::clone(&watch_list);
+        let key_versions = Arc::clone(&key_versions);
 
         tokio::spawn(async move {
             let mut is_multi = false;
             let mut qued_commands: Vec<String> = Vec::new();
+            let mut watched_keys: HashMap<String, u64> = HashMap::new();
 
             let mut buf = [0u8; 1024];
 
@@ -95,7 +97,8 @@ async fn main() {
 
                             is_multi = false;
 
-                            let reply = inbuilt::exec::exec(&mut qued_commands, &set_hash, &watch_list);
+                            let reply = inbuilt::exec::exec(&mut qued_commands, &set_hash, &watched_keys, &key_versions);
+                            watched_keys.clear();
 
                             let _ = stream.write_all( reply.as_bytes()).await;
                              
@@ -108,6 +111,7 @@ async fn main() {
                             } else {
                                 is_multi = false;
                                 qued_commands.clear();
+                                watched_keys.clear();
 
                                 let _ = stream.write_all(b"+OK\r\n").await;
                             }
@@ -153,6 +157,9 @@ async fn main() {
                                     &set_hash
                                 ) {
                                     Some(v) if v == "OK" => {
+                                        if command == "SET" {
+                                            mark_set_modified(&input_arg, &key_versions);
+                                        }
                                         let _ = stream.write_all(b"+OK\r\n").await;
                                     }
 
@@ -180,6 +187,9 @@ async fn main() {
                                     &set_hash
                                 ) {
                                     Some(value) => {
+                                        if let Some(key) = input_arg.get(1) {
+                                            mark_modified(key, &key_versions);
+                                        }
                                         let response = format!(
                                             ":{}\r\n",
                                             value
@@ -205,6 +215,9 @@ async fn main() {
                             "XADD" => {
                                 match xadd(input_arg.clone(), &xadd_ids) {
                                     Ok(id) => {
+                                        if let Some(key) = input_arg.get(1) {
+                                            mark_modified(key, &key_versions);
+                                        }
                                         let bulk = format!("${}\r\n{}\r\n", id.len(), id);
                                         let _ = stream.write_all(bulk.as_bytes()).await;
                                     }
@@ -236,6 +249,9 @@ async fn main() {
                             }"RPUSH" => {
                                 match inbuilt::rpush::rpush(input_arg.clone(), &rpush_list) {
                                     Some(s) => {
+                                        if let Some(key) = input_arg.get(1) {
+                                            mark_modified(key, &key_versions);
+                                        }
                                         let _ = stream.write_all(s.as_bytes()).await;
                                         let _ = inbuilt::blpop::blpop_remove(&blpop, &rpush_list,&input_arg[1]);
                                     }
@@ -253,8 +269,12 @@ async fn main() {
                                 }
                             },
                             "LPUSH" => {
+                                let modified_key = input_arg.get(1).cloned();
                                 match inbuilt::lpush::lpush(input_arg, &rpush_list){
                                     Some(s) => {
+                                        if let Some(key) = modified_key.as_deref() {
+                                            mark_modified(key, &key_versions);
+                                        }
                                         let _ = stream.write_all(s.as_bytes()).await;
                                     },
                                     None => {
@@ -274,8 +294,12 @@ async fn main() {
                                 }
                             },
                             "LPOP" => {
+                                let modified_key = input_arg.get(1).cloned();
                                 match inbuilt::lpop::lpop(input_arg, &rpush_list) {
                                     Some(s) => {
+                                        if let Some(key) = modified_key.as_deref() {
+                                            mark_modified(key, &key_versions);
+                                        }
                                         println!("{}", s);
                                         let _ = stream.write_all(s.as_bytes()).await;
                                     },
@@ -334,7 +358,7 @@ async fn main() {
                                 }
                             },
                             "WATCH" => {
-                                match inbuilt::watch::watch(input_arg, &watch_list, &set_hash) {
+                                match inbuilt::watch::watch(input_arg, &mut watched_keys, &key_versions) {
                                     Some(s) => {
                                         let _ = stream.write_all(s.as_bytes()).await;
                                     },

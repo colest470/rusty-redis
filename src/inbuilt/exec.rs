@@ -1,34 +1,21 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use super::increment::increment;
 use super::set_get::set_get;
+use super::watch::{mark_modified, mark_set_modified, KeyVersions};
 
-pub fn exec(
-    qued_commands: &mut Vec<String>,
-    set_hash: &Arc<Mutex<HashMap<String, String>>>,
-    watch_list: &Arc<Mutex<Vec<String>>>,
-    dirty_keys: &Arc<Mutex<HashSet<String>>>,
-) -> String {
+pub fn exec(qued_commands: &mut Vec<String>, set_hash: &Arc<Mutex<HashMap<String, String>>>, watched_keys: &HashMap<String, u64>, key_versions: &KeyVersions) -> String {
     let mut out = format!("*{}\r\n", qued_commands.len());
+    let versions = key_versions.lock().unwrap();
+    let watch_conflict = watched_keys
+        .iter()
+        .any(|(key, watched_version)| versions.get(key).copied().unwrap_or(0) != *watched_version);
+    drop(versions);
 
-    {
-        let mut watch_lock = watch_list.lock().unwrap();
-        let mut dirty_lock = dirty_keys.lock().unwrap();
-
-        let is_conflicted = watch_lock
-            .iter()
-            .any(|watched_key| dirty_lock.contains(watched_key));
-
-        if is_conflicted {
-            qued_commands.clear();
-            watch_lock.clear();
-            dirty_lock.clear();
-            return String::from("*-1\r\n");
-        }
-
-        watch_lock.clear();
-        dirty_lock.clear();
+    if watch_conflict {
+        qued_commands.clear();
+        return String::from("*-1\r\n");
     }
 
     for line in qued_commands.drain(..) {
@@ -39,8 +26,12 @@ pub fn exec(
 
         match args.first().map(String::as_str) {
             Some("SET") => {
+                let set_args = args.clone();
                 match set_get(args, set_hash) {
-                    Some(_) => out.push_str("+OK\r\n"),
+                    Some(_) => {
+                        mark_set_modified(&set_args, key_versions);
+                        out.push_str("+OK\r\n");
+                    }
                     None => out.push_str("-ERR command failed\r\n"),
                 }
             }
@@ -56,7 +47,12 @@ pub fn exec(
 
             Some("INCR") => {
                 match increment(args, set_hash) {
-                    Some(v) => out.push_str(&format!(":{}\r\n", v)),
+                    Some(v) => {
+                        if let Some(key) = line.split_whitespace().nth(1) {
+                            mark_modified(key, key_versions);
+                        }
+                        out.push_str(&format!(":{}\r\n", v));
+                    }
                     None => out.push_str("-ERR value is not an integer or out of range\r\n"),
                 }
             }
