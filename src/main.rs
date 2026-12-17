@@ -22,7 +22,8 @@ mod inbuilt {
     pub mod llen;
     pub mod lpop;
     pub mod blpop;
-    pub  mod watch;
+    pub mod watch;
+    pub mod info;
 }
 
 use inbuilt::{
@@ -147,6 +148,9 @@ async fn main() {
                         }
 
                         match command {
+                            "INFO" => {
+                                let _ = stream.write_all(inbuilt::info::info().as_bytes()).await;
+                            }
                             "PING" => {
                                 if stream.write_all(b"+PONG\r\n").await.is_err() {
                                     return;
