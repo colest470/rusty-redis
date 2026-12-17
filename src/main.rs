@@ -51,8 +51,8 @@ async fn main() {
         }
     }
 
-    duplicate_port.split_whitespace().last().map(str::to_string);
-    println!("Duplicate port: {}", duplicate_port);
+    let dup_port = duplicate_port.split_whitespace().last().map(str::to_string).unwrap();
+    println!("Duplicate port: {}", dup_port);
 
     let port = args
         .windows(2)
