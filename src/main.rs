@@ -42,17 +42,11 @@ pub type Waiters = Arc<Mutex<HashMap<String, VecDeque<oneshot::Sender<String>>>>
 async fn main() {
     let args: Vec<_> = env::args().collect();
 
+    let is_replica = args
+        .windows(2)
+        .any(|pair| pair[0] == "--replicaof" && !pair[1].trim().is_empty());
+
     println!("{:?}", args);
-    let mut duplicate_port: String = String::new();
-
-    for (index, element) in args.iter().enumerate() {
-        if *element == "--replicaof" {
-            duplicate_port = args[index + 1].clone();
-        }
-    }
-
-    let dup_port = duplicate_port.split_whitespace().last().map(str::to_string).unwrap();
-    println!("Duplicate port: {}", dup_port);
 
     let port = args
         .windows(2)
@@ -159,7 +153,7 @@ async fn main() {
 
                         match command {
                             "INFO" => {
-                                let reply = inbuilt::info::info(&input_arg);
+                                let reply = inbuilt::info::info(&input_arg, is_replica);
                                 let _ = stream.write_all(reply.as_bytes()).await;
                             }
                             "PING" => {

@@ -15,15 +15,16 @@ fn detect_redis_version() -> String {
     "0.0.0".to_string()
 }
 
-pub fn info(input_args: &[String]) -> String {
+pub fn info(input_args: &[String], is_replica: bool) -> String {
     let section = input_args
         .get(1)
         .map(|value| value.to_ascii_lowercase());
 
     let body = match section.as_deref() {
         Some("replication") | None => {
+            let role = if is_replica { "slave" } else { "master" };
             let version = detect_redis_version();
-            format!("role:master\r\nredis_version:{}", version)
+            format!("role:{}\r\nredis_version:{}", role, version)
         }
         _ => String::new(),
     };
