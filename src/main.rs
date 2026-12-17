@@ -43,7 +43,14 @@ async fn main() {
 
     println!("{:?}", args);
 
-    let listener = TcpListener::bind("127.0.0.1:6379").await.unwrap();
+    let port = args
+        .windows(2)
+        .find(|pair| pair[0] == "--port")
+        .and_then(|pair| pair[1].parse::<u16>().ok())
+        .unwrap_or(6379);
+
+    let address = format!("127.0.0.1:{}", port);
+    let listener = TcpListener::bind(address).await.unwrap();
 
     let set_hash: Arc<Mutex<HashMap<String, String>>> = Arc::new(Mutex::new(HashMap::new()));
     let xadd_ids: Arc<Mutex<HashMap<String, Vec<String>>>> = Arc::new(Mutex::new(HashMap::new()));
@@ -251,7 +258,8 @@ async fn main() {
                                         let _ = stream.write_all("-{}\r\n".as_bytes()).await;
                                     }
                                 }
-                            }"RPUSH" => {
+                            }
+                            "RPUSH" => {
                                 match inbuilt::rpush::rpush(input_arg.clone(), &rpush_list) {
                                     Some(s) => {
                                         if let Some(key) = input_arg.get(1) {
