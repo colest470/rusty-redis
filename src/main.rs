@@ -367,6 +367,10 @@ async fn main() {
                                     }
                                 }
                             }
+                            "UNWATCH" => {
+                                watched_keys.clear();
+                                let _ = stream.write_all(b"+OK\r\n").await;
+                            }
                             _ => {
                                 let response = format!("-ERR unknown command '{}'\r\n",command);
 
