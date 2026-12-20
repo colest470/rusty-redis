@@ -89,6 +89,13 @@ async fn main() {
             "REPLCONF capa",
         )
         .await;
+
+        helper::send_replica_handshake_command(
+            &mut stream,
+            b"*3\r\n$5\r\nPSYNC\r\n$1\r\n?\r\n$2\r\n-1\r\n",
+            "PSYNC",
+        )
+        .await;
         Some(stream)
     } else {
         None
