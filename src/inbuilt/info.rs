@@ -24,7 +24,10 @@ pub fn info(input_args: &[String], is_replica: bool) -> String {
         Some("replication") | None => {
             let role = if is_replica { "slave" } else { "master" };
             let version = detect_redis_version();
-            format!("role:{}\r\nredis_version:{}", role, version)
+            format!(
+                "role:{}\r\nredis_version:{}\r\nmaster_replid:8371b4fb1155b71f4a04d3e1bc3e18c4a990aeeb\r\nmaster_repl_offset:0",
+                role, version
+            )
         }
         _ => String::new(),
     };
