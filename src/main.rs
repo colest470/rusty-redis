@@ -1,4 +1,4 @@
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
@@ -36,7 +36,27 @@ use inbuilt::{
 };
 use inbuilt::watch::{mark_modified, mark_set_modified, KeyVersions};
 
-pub type Waiters = Arc<Mutex<HashMap<String, VecDeque<oneshot::Sender<String>>>>>;
+async fn send_replica_handshake_command(
+    master_stream: &mut BufReader<TcpStream>,
+    command: &[u8],
+    command_name: &str,
+) {
+    master_stream
+        .get_mut()
+        .write_all(command)
+        .await
+        .unwrap_or_else(|error| panic!("Failed to send {command_name} to master: {error}"));
+
+    let mut response = Vec::new();
+    let bytes_read = master_stream
+        .read_until(b'\n', &mut response)
+        .await
+        .unwrap_or_else(|error| panic!("Failed to read {command_name} response from master: {error}"));
+
+    if bytes_read == 0 {
+        panic!("Master disconnected while waiting for {command_name} response");
+    }
+}
 
 #[tokio::main]
 async fn main() {
@@ -65,13 +85,32 @@ async fn main() {
     let listener = TcpListener::bind(address).await.unwrap();
 
     let _master_stream = if let Some((master_host, master_port)) = replica_of {
-        let mut stream = TcpStream::connect((master_host.as_str(), master_port))
+        let stream = TcpStream::connect((master_host.as_str(), master_port))
             .await
             .unwrap_or_else(|error| panic!("Failed to connect to master: {error}"));
-        stream
-            .write_all(b"*1\r\n$4\r\nPING\r\n")
-            .await
-            .unwrap_or_else(|error| panic!("Failed to send PING to master: {error}"));
+        let mut stream = BufReader::new(stream);
+
+        send_replica_handshake_command(&mut stream, b"*1\r\n$4\r\nPING\r\n", "PING")
+            .await;
+
+        let listening_port_command = format!(
+            "*3\r\n$8\r\nREPLCONF\r\n$14\r\nlistening-port\r\n${}\r\n{}\r\n",
+            port.to_string().len(),
+            port
+        );
+        send_replica_handshake_command(
+            &mut stream,
+            listening_port_command.as_bytes(),
+            "REPLCONF listening-port",
+        )
+        .await;
+
+        send_replica_handshake_command(
+            &mut stream,
+            b"*3\r\n$8\r\nREPLCONF\r\n$4\r\ncapa\r\n$6\r\npsync2\r\n",
+            "REPLCONF capa",
+        )
+        .await;
         Some(stream)
     } else {
         None
@@ -80,7 +119,7 @@ async fn main() {
     let set_hash: Arc<Mutex<HashMap<String, String>>> = Arc::new(Mutex::new(HashMap::new()));
     let xadd_ids: Arc<Mutex<HashMap<String, Vec<String>>>> = Arc::new(Mutex::new(HashMap::new()));
     let rpush_list: Arc<Mutex<HashMap<String, Vec<String>>>> = Arc::new(Mutex::new(HashMap::new()));
-    let blpop: Waiters = Arc::new(Mutex::new(HashMap::new()));
+    let blpop: Arc<Mutex<HashMap<String, VecDeque<oneshot::Sender<String>>>>> = Arc::new(Mutex::new(HashMap::new()));
     let key_versions: KeyVersions = Arc::new(Mutex::new(HashMap::new()));
 
     loop {
