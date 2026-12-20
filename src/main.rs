@@ -1,4 +1,4 @@
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
@@ -36,28 +36,6 @@ use inbuilt::{
 };
 use inbuilt::watch::{mark_modified, mark_set_modified, KeyVersions};
 
-async fn send_replica_handshake_command(
-    master_stream: &mut BufReader<TcpStream>,
-    command: &[u8],
-    command_name: &str,
-) {
-    master_stream
-        .get_mut()
-        .write_all(command)
-        .await
-        .unwrap_or_else(|error| panic!("Failed to send {command_name} to master: {error}"));
-
-    let mut response = Vec::new();
-    let bytes_read = master_stream
-        .read_until(b'\n', &mut response)
-        .await
-        .unwrap_or_else(|error| panic!("Failed to read {command_name} response from master: {error}"));
-
-    if bytes_read == 0 {
-        panic!("Master disconnected while waiting for {command_name} response");
-    }
-}
-
 #[tokio::main]
 async fn main() {
     let args: Vec<_> = env::args().collect();
@@ -90,7 +68,7 @@ async fn main() {
             .unwrap_or_else(|error| panic!("Failed to connect to master: {error}"));
         let mut stream = BufReader::new(stream);
 
-        send_replica_handshake_command(&mut stream, b"*1\r\n$4\r\nPING\r\n", "PING")
+        helper::send_replica_handshake_command(&mut stream, b"*1\r\n$4\r\nPING\r\n", "PING")
             .await;
 
         let listening_port_command = format!(
@@ -98,14 +76,14 @@ async fn main() {
             port.to_string().len(),
             port
         );
-        send_replica_handshake_command(
+        helper::send_replica_handshake_command(
             &mut stream,
             listening_port_command.as_bytes(),
             "REPLCONF listening-port",
         )
         .await;
 
-        send_replica_handshake_command(
+        helper::send_replica_handshake_command(
             &mut stream,
             b"*3\r\n$8\r\nREPLCONF\r\n$4\r\ncapa\r\n$6\r\npsync2\r\n",
             "REPLCONF capa",

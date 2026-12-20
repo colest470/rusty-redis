@@ -1,5 +1,7 @@
 use std::time::{Duration};
 use std::thread;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::net::TcpStream;
 
 pub fn parse_command(input: &[u8]) -> Option<Vec<String>> {
     let mut parts = input.split(|&b| b == b'\n');
@@ -41,4 +43,26 @@ where
         thread::sleep(Duration::from_millis(delay_ms));
         callback();
     });
+}
+
+pub async fn send_replica_handshake_command(
+    master_stream: &mut BufReader<TcpStream>,
+    command: &[u8],
+    command_name: &str,
+) {
+    master_stream
+        .get_mut()
+        .write_all(command)
+        .await
+        .unwrap_or_else(|error| panic!("Failed to send {command_name} to master: {error}"));
+
+    let mut response = Vec::new();
+    let bytes_read = master_stream
+        .read_until(b'\n', &mut response)
+        .await
+        .unwrap_or_else(|error| panic!("Failed to read {command_name} response from master: {error}"));
+
+    if bytes_read == 0 {
+        panic!("Master disconnected while waiting for {command_name} response");
+    }
 }
