@@ -1,5 +1,5 @@
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, TcpStream};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use tokio::sync::oneshot;
@@ -42,9 +42,16 @@ pub type Waiters = Arc<Mutex<HashMap<String, VecDeque<oneshot::Sender<String>>>>
 async fn main() {
     let args: Vec<_> = env::args().collect();
 
-    let is_replica = args
+    let replica_of = args
         .windows(2)
-        .any(|pair| pair[0] == "--replicaof" && !pair[1].trim().is_empty());
+        .find(|pair| pair[0] == "--replicaof")
+        .and_then(|pair| {
+            let mut values = pair[1].split_whitespace();
+            let host = values.next()?;
+            let port = values.next()?.parse::<u16>().ok()?;
+            Some((host.to_string(), port))
+        });
+    let is_replica = replica_of.is_some();
 
     println!("{:?}", args);
 
@@ -56,6 +63,19 @@ async fn main() {
 
     let address = format!("127.0.0.1:{}", port);
     let listener = TcpListener::bind(address).await.unwrap();
+
+    let _master_stream = if let Some((master_host, master_port)) = replica_of {
+        let mut stream = TcpStream::connect((master_host.as_str(), master_port))
+            .await
+            .unwrap_or_else(|error| panic!("Failed to connect to master: {error}"));
+        stream
+            .write_all(b"*1\r\n$4\r\nPING\r\n")
+            .await
+            .unwrap_or_else(|error| panic!("Failed to send PING to master: {error}"));
+        Some(stream)
+    } else {
+        None
+    };
 
     let set_hash: Arc<Mutex<HashMap<String, String>>> = Arc::new(Mutex::new(HashMap::new()));
     let xadd_ids: Arc<Mutex<HashMap<String, Vec<String>>>> = Arc::new(Mutex::new(HashMap::new()));
