@@ -51,8 +51,6 @@ async fn main() {
         });
     let is_replica: bool = replica_of.is_some();
 
-    let mut buff_replica = [0u8; 1024];
-
     let port = args
         .windows(2)
         .find(|pair| pair[0] == "--port")
@@ -98,16 +96,7 @@ async fn main() {
         )
         .await;
 
-
-        let _ = stream.read(&mut buff_replica).await;
-
-        let write_commands: &[&str] = &["SET", "DEL", "INCR", "DECR", "EXPIRE", "LPUSH", "RPUSH"];
-
-        let input_arg_replica = helper::parse_command(&buff_replica[..]).unwrap();
-
-        if write_commands.contains(&input_arg_replica.first().unwrap().as_str()) {
-            helper::send_replica_handshake_command(&mut stream, helper::encode_resp_command(&input_arg_replica).as_bytes(), input_arg_replica.first().unwrap()).await;
-        }
+        helper::read_replica_snapshot(&mut stream).await;
 
         Some(stream)
     } else {

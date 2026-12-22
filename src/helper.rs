@@ -1,6 +1,6 @@
 use std::time::{Duration};
 use std::thread;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
 
 pub fn parse_command(input: &[u8]) -> Option<Vec<String>> {
@@ -64,6 +64,35 @@ pub async fn send_replica_handshake_command(
 
     if bytes_read == 0 {
         panic!("Master disconnected while waiting for {command_name} response");
+    }
+}
+
+pub async fn read_replica_snapshot(master_stream: &mut BufReader<TcpStream>) {
+    let mut header = Vec::new();
+    let bytes_read = master_stream
+        .read_until(b'\n', &mut header)
+        .await
+        .unwrap_or_else(|error| panic!("Failed to read RDB snapshot header: {error}"));
+
+    if bytes_read == 0 {
+        panic!("Master disconnected while sending RDB snapshot header");
+    }
+
+    let header = strip_cr(&header[..header.len() - 1]);
+    let snapshot_len = header
+        .strip_prefix(b"$")
+        .and_then(|length| std::str::from_utf8(length).ok())
+        .and_then(|length| length.parse::<usize>().ok())
+        .unwrap_or_else(|| panic!("Invalid RDB snapshot length header"));
+
+    let mut snapshot_with_terminator = vec![0; snapshot_len + 2];
+    master_stream
+        .read_exact(&mut snapshot_with_terminator)
+        .await
+        .unwrap_or_else(|error| panic!("Failed to read RDB snapshot: {error}"));
+
+    if !snapshot_with_terminator.ends_with(b"\r\n") {
+        panic!("Invalid RDB snapshot terminator");
     }
 }
 
