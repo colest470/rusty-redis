@@ -2,7 +2,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
-use tokio::sync::oneshot;
+use tokio::sync::{broadcast, oneshot};
 use std::env;
 
 mod helper;
@@ -108,9 +108,51 @@ async fn main() {
     let rpush_list: Arc<Mutex<HashMap<String, Vec<String>>>> = Arc::new(Mutex::new(HashMap::new()));
     let blpop: Arc<Mutex<HashMap<String, VecDeque<oneshot::Sender<String>>>>> = Arc::new(Mutex::new(HashMap::new()));
     let key_versions: KeyVersions = Arc::new(Mutex::new(HashMap::new()));
+    let (replication_tx, _) = broadcast::channel::<Vec<u8>>(1024);
+
+    if let Some(mut master_stream) = _master_stream {
+        let set_hash = Arc::clone(&set_hash);
+        let rpush_list = Arc::clone(&rpush_list);
+        let key_versions = Arc::clone(&key_versions);
+
+        tokio::spawn(async move {
+            while let Some(command) = helper::read_resp_command(&mut master_stream).await {
+                match command.first().map(String::as_str).unwrap_or("") {
+                    "SET" => {
+                        if set_get(command.clone(), &set_hash).is_some() {
+                            mark_set_modified(&command, &key_versions);
+                        }
+                    }
+                    "INCR" => {
+                        if increment(command.clone(), &set_hash).is_some() {
+                            if let Some(key) = command.get(1) {
+                                mark_modified(key, &key_versions);
+                            }
+                        }
+                    }
+                    "LPUSH" => {
+                        if let Some(key) = command.get(1).cloned() {
+                            let _ = inbuilt::lpush::lpush(command, &rpush_list);
+                            mark_modified(&key, &key_versions);
+                        }
+                    }
+                    "RPUSH" => {
+                        if let Some(key) = command.get(1).cloned() {
+                            let _ = inbuilt::rpush::rpush(command, &rpush_list);
+                            mark_modified(&key, &key_versions);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        });
+    }
 
     loop {
-        let (mut stream, peer) = listener.accept().await.unwrap();
+        let (stream, peer) = listener.accept().await.unwrap();
+        let (mut read_stream, mut stream) = tokio::io::split(stream);
+        let mut replication_rx = replication_tx.subscribe();
+        let replication_tx = replication_tx.clone();
 
         let set_hash = Arc::clone(&set_hash);
         let xadd_ids = Arc::clone(&xadd_ids);
@@ -120,13 +162,35 @@ async fn main() {
 
         tokio::spawn(async move {
             let mut is_multi = false;
+            let mut is_replica_connection = false;
             let mut qued_commands: Vec<String> = Vec::new();
             let mut watched_keys: HashMap<String, u64> = HashMap::new();
 
             let mut buf = [0u8; 1024];
 
             loop {
-                match stream.read(&mut buf).await {
+                let read_result = tokio::select! {
+                    result = read_stream.read(&mut buf) => result,
+                    replication = replication_rx.recv() => {
+                        match replication {
+                            Ok(command) if is_replica_connection => {
+                                if stream.write_all(&command).await.is_err() {
+                                    return;
+                                }
+                            }
+                            Ok(_) => {}
+                            Err(broadcast::error::RecvError::Lagged(_)) if is_replica_connection => {
+                                eprintln!("Replica connection fell behind the replication stream");
+                                return;
+                            }
+                            Err(broadcast::error::RecvError::Lagged(_)) => {}
+                            Err(broadcast::error::RecvError::Closed) => return,
+                        }
+                        continue;
+                    }
+                };
+
+                match read_result {
                     Ok(0) => return,
                     Ok(n) => {
                         let input_arg = match helper::parse_command(&buf[..n]) {
@@ -138,6 +202,13 @@ async fn main() {
                             .first()
                             .map(String::as_str)
                             .unwrap_or("");
+
+                        if !is_replica_connection
+                            && matches!(command, "SET" | "DEL" | "INCR" | "DECR" | "EXPIRE" | "LPUSH" | "RPUSH")
+                        {
+                            let encoded = helper::encode_resp_command(&input_arg);
+                            let _ = replication_tx.send(encoded.into_bytes());
+                        }
 
                         if command == "MULTI" {
                             if is_multi {
@@ -235,6 +306,7 @@ async fn main() {
                                 {
                                     return;
                                 }
+                                is_replica_connection = true;
                             }
 
                             "ECHO" if input_arg.len() >= 2 => {

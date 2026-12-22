@@ -85,15 +85,44 @@ pub async fn read_replica_snapshot(master_stream: &mut BufReader<TcpStream>) {
         .and_then(|length| length.parse::<usize>().ok())
         .unwrap_or_else(|| panic!("Invalid RDB snapshot length header"));
 
-    let mut snapshot_with_terminator = vec![0; snapshot_len + 2];
+    let mut snapshot = vec![0; snapshot_len];
     master_stream
-        .read_exact(&mut snapshot_with_terminator)
+        .read_exact(&mut snapshot)
         .await
         .unwrap_or_else(|error| panic!("Failed to read RDB snapshot: {error}"));
+}
 
-    if !snapshot_with_terminator.ends_with(b"\r\n") {
-        panic!("Invalid RDB snapshot terminator");
+pub async fn read_resp_command(stream: &mut BufReader<TcpStream>) -> Option<Vec<String>> {
+    let mut line = Vec::new();
+    if stream.read_until(b'\n', &mut line).await.ok()? == 0 {
+        return None;
     }
+
+    let header = strip_cr(line.strip_suffix(b"\n")?);
+    let count = std::str::from_utf8(header.strip_prefix(b"*")?).ok()?.parse::<usize>().ok()?;
+    let mut args = Vec::with_capacity(count);
+
+    for _ in 0..count {
+        line.clear();
+        if stream.read_until(b'\n', &mut line).await.ok()? == 0 {
+            return None;
+        }
+        let length_header = strip_cr(line.strip_suffix(b"\n")?);
+        let length = std::str::from_utf8(length_header.strip_prefix(b"$")?)
+            .ok()?
+            .parse::<usize>()
+            .ok()?;
+
+        let mut payload = vec![0; length + 2];
+        stream.read_exact(&mut payload).await.ok()?;
+        if !payload.ends_with(b"\r\n") {
+            return None;
+        }
+        payload.truncate(length);
+        args.push(String::from_utf8(payload).ok()?);
+    }
+
+    Some(args)
 }
 
 pub fn encode_resp_command(args: &[String]) -> String {
