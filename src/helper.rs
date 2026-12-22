@@ -92,12 +92,13 @@ pub async fn read_replica_snapshot(master_stream: &mut BufReader<TcpStream>) {
         .unwrap_or_else(|error| panic!("Failed to read RDB snapshot: {error}"));
 }
 
-pub async fn read_resp_command(stream: &mut BufReader<TcpStream>) -> Option<Vec<String>> {
+pub async fn read_resp_command(stream: &mut BufReader<TcpStream>) -> Option<(Vec<String>, usize)> {
     let mut line = Vec::new();
     if stream.read_until(b'\n', &mut line).await.ok()? == 0 {
         return None;
     }
 
+    let mut total_bytes = line.len();
     let header = strip_cr(line.strip_suffix(b"\n")?);
     let count = std::str::from_utf8(header.strip_prefix(b"*")?).ok()?.parse::<usize>().ok()?;
     let mut args = Vec::with_capacity(count);
@@ -107,6 +108,7 @@ pub async fn read_resp_command(stream: &mut BufReader<TcpStream>) -> Option<Vec<
         if stream.read_until(b'\n', &mut line).await.ok()? == 0 {
             return None;
         }
+        total_bytes += line.len();
         let length_header = strip_cr(line.strip_suffix(b"\n")?);
         let length = std::str::from_utf8(length_header.strip_prefix(b"$")?)
             .ok()?
@@ -115,6 +117,7 @@ pub async fn read_resp_command(stream: &mut BufReader<TcpStream>) -> Option<Vec<
 
         let mut payload = vec![0; length + 2];
         stream.read_exact(&mut payload).await.ok()?;
+        total_bytes += payload.len();
         if !payload.ends_with(b"\r\n") {
             return None;
         }
@@ -122,7 +125,7 @@ pub async fn read_resp_command(stream: &mut BufReader<TcpStream>) -> Option<Vec<
         args.push(String::from_utf8(payload).ok()?);
     }
 
-    Some(args)
+    Some((args, total_bytes))
 }
 
 pub fn encode_resp_command(args: &[String]) -> String {
