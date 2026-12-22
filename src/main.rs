@@ -98,7 +98,7 @@ async fn main() {
         )
         .await;
 
-        helper::send_replica_handshake_command(&mut stream, b"$0\r\n", "PSYNC").await; // $<length_of_file>\r\n<binary_contents_of_file>
+        // helper::send_replica_handshake_command(&mut stream, b"$0\r\n", "PSYNC").await; // $<length_of_file>\r\n<binary_contents_of_file>
 
         Some(stream)
     } else {
@@ -215,12 +215,25 @@ async fn main() {
                                 }
                             }
                             "PSYNC" => {
+                                const EMPTY_RDB: &[u8] = &[
+                                    0x52, 0x45, 0x44, 0x49, 0x53, 0x30, 0x30, 0x31, 0x31,
+                                    0xfe, 0x00, 0xfb, 0x00, 0x00, 0xff,
+                                    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                ];
+
                                 if stream
                                     .write_all(
                                         b"+FULLRESYNC 8371b4fb1155b71f4a04d3e1bc3e18c4a990aeeb 0\r\n",
                                     )
                                     .await
                                     .is_err()
+                                {
+                                    return;
+                                }
+
+                                let rdb_header = format!("${}\r\n", EMPTY_RDB.len());
+                                if stream.write_all(rdb_header.as_bytes()).await.is_err()
+                                    || stream.write_all(EMPTY_RDB).await.is_err()
                                 {
                                     return;
                                 }
