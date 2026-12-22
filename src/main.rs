@@ -205,6 +205,11 @@ async fn main() {
                                     return;
                                 }
                             }
+                            "REPLCONF" => {
+                                if stream.write_all(b"+OK\r\n").await.is_err() {
+                                    return;
+                                }
+                            }
 
                             "ECHO" if input_arg.len() >= 2 => {
                                 let msg = &input_arg[1];
