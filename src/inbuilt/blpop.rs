@@ -2,8 +2,6 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use tokio::sync::oneshot;
 
-#[warn(dead_code)]
-
 pub fn blpop_subscribe(blpop: &Arc<Mutex<HashMap<String, VecDeque<oneshot::Sender<String>>>>>, rpush_list: &Arc<Mutex<HashMap<String, Vec<String>>>>, list_name: &str) -> Result<Option<String>, oneshot::Receiver<String>> {
     let mut blpop_lock = blpop.lock().unwrap();
     let mut rpush_lock = rpush_list.lock().unwrap();

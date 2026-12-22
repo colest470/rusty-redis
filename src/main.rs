@@ -76,6 +76,7 @@ async fn main() {
             port.to_string().len(),
             port
         );
+
         helper::send_replica_handshake_command(
             &mut stream,
             listening_port_command.as_bytes(),
@@ -96,6 +97,9 @@ async fn main() {
             "PSYNC",
         )
         .await;
+
+        helper::send_replica_handshake_command(&mut stream, b"$0\r\n", "PSYNC").await; // $<length_of_file>\r\n<binary_contents_of_file>
+
         Some(stream)
     } else {
         None
