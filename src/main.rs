@@ -117,6 +117,25 @@ async fn main() {
 
         tokio::spawn(async move {
             while let Some(command) = helper::read_resp_command(&mut master_stream).await {
+                if command.first().is_some_and(|arg| arg.eq_ignore_ascii_case("REPLCONF"))
+                    && command.get(1).is_some_and(|arg| arg.eq_ignore_ascii_case("GETACK"))
+                {
+                    let ack = helper::encode_resp_command(&[
+                        String::from("REPLCONF"),
+                        String::from("ACK"),
+                        String::from("0"),
+                    ]);
+                    if master_stream
+                        .get_mut()
+                        .write_all(ack.as_bytes())
+                        .await
+                        .is_err()
+                    {
+                        break;
+                    }
+                    continue;
+                }
+
                 match command.first().map(String::as_str).unwrap_or("") {
                     "SET" => {
                         if set_get(command.clone(), &set_hash).is_some() {
