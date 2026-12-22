@@ -279,7 +279,11 @@ async fn main() {
                                 }
                             }
                             "REPLCONF" => {
-                                let _ = stream.write_all(b"*3\r\n$8\r\nREPLCONF\r\n$3\r\nACK\r\n$1\r\n0\r\n").await;
+                                // let _ = stream.write_all(b"REPLCONF ACK 0").await;
+
+                                if stream.write_all(b"+REPLCONF ACK 0\r\n").await.is_err() {
+                                    return;
+                                }
                             }
                             "PSYNC" => {
                                 const EMPTY_RDB: &[u8] = &[
