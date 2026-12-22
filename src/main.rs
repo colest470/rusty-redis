@@ -298,9 +298,7 @@ async fn main() {
                                 }
                             }
                             "REPLCONF" => {
-                                // let _ = stream.write_all(b"REPLCONF ACK 0").await;
-
-                                if stream.write_all(b"+REPLCONF ACK 0\r\n").await.is_err() {
+                                if stream.write_all(b"OK\r\n").await.is_err() {
                                     return;
                                 }
                             }
