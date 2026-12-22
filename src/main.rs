@@ -49,9 +49,9 @@ async fn main() {
             let port = values.next()?.parse::<u16>().ok()?;
             Some((host.to_string(), port))
         });
-    let is_replica = replica_of.is_some();
+    let is_replica: bool = replica_of.is_some();
 
-    println!("{:?}", args);
+    let mut buff_replica = [0u8; 1024];
 
     let port = args
         .windows(2)
@@ -98,7 +98,16 @@ async fn main() {
         )
         .await;
 
-        // helper::send_replica_handshake_command(&mut stream, b"$0\r\n", "PSYNC").await; // $<length_of_file>\r\n<binary_contents_of_file>
+
+        let _ = stream.read(&mut buff_replica).await;
+
+        let write_commands: &[&str] = &["SET", "DEL", "INCR", "DECR", "EXPIRE", "LPUSH", "RPUSH"];
+
+        let input_arg_replica = helper::parse_command(&buff_replica[..]).unwrap();
+
+        if write_commands.contains(&input_arg_replica.first().unwrap().as_str()) {
+            helper::send_replica_handshake_command(&mut stream, helper::encode_resp_command(&input_arg_replica).as_bytes(), input_arg_replica.first().unwrap()).await;
+        }
 
         Some(stream)
     } else {

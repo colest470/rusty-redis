@@ -66,3 +66,12 @@ pub async fn send_replica_handshake_command(
         panic!("Master disconnected while waiting for {command_name} response");
     }
 }
+
+pub fn encode_resp_command(args: &[String]) -> String {
+    let mut out = String::new();
+    out.push_str(&format!("*{}\r\n", args.len()));
+    for arg in args {
+        out.push_str(&format!("${}\r\n{}\r\n", arg.len(), arg));
+    }
+    out
+}
