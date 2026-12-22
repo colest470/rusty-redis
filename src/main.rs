@@ -279,9 +279,7 @@ async fn main() {
                                 }
                             }
                             "REPLCONF" => {
-                                if stream.write_all(b"+OK\r\n").await.is_err() {
-                                    return;
-                                }
+                                let _ = stream.write_all(b"*3\r\n$8\r\nREPLCONF\r\n$3\r\nACK\r\n$1\r\n0\r\n").await;
                             }
                             "PSYNC" => {
                                 const EMPTY_RDB: &[u8] = &[
@@ -539,7 +537,8 @@ async fn main() {
                             "UNWATCH" => {
                                 watched_keys.clear();
                                 let _ = stream.write_all(b"+OK\r\n").await;
-                            }
+                            },
+
                             _ => {
                                 let response = format!("-ERR unknown command '{}'\r\n",command);
 
