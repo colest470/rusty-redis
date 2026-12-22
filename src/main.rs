@@ -210,6 +210,17 @@ async fn main() {
                                     return;
                                 }
                             }
+                            "PSYNC" => {
+                                if stream
+                                    .write_all(
+                                        b"+FULLRESYNC 8371b4fb1155b71f4a04d3e1bc3e18c4a990aeeb 0\r\n",
+                                    )
+                                    .await
+                                    .is_err()
+                                {
+                                    return;
+                                }
+                            }
 
                             "ECHO" if input_arg.len() >= 2 => {
                                 let msg = &input_arg[1];
