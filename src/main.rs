@@ -3,6 +3,7 @@ use tokio::net::{TcpListener, TcpStream};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use tokio::sync::{broadcast, oneshot};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::env;
 
 mod helper;
@@ -28,6 +29,7 @@ mod inbuilt {
 
 mod replica {
     pub mod repl;
+    pub mod wait;
 }
 
 use inbuilt::{
@@ -113,6 +115,8 @@ async fn main() {
     let blpop: Arc<Mutex<HashMap<String, VecDeque<oneshot::Sender<String>>>>> = Arc::new(Mutex::new(HashMap::new()));
     let key_versions: KeyVersions = Arc::new(Mutex::new(HashMap::new()));
     let (replication_tx, _) = broadcast::channel::<Vec<u8>>(1024);
+    let replication_state = replica::wait::new_replication_state();
+    let replication_offset = Arc::new(AtomicUsize::new(0));
 
     if let Some(mut master_stream) = _master_stream {
         let set_hash = Arc::clone(&set_hash);
@@ -129,6 +133,8 @@ async fn main() {
         let (mut read_stream, mut stream) = tokio::io::split(stream);
         let mut replication_rx = replication_tx.subscribe();
         let replication_tx = replication_tx.clone();
+        let replication_state = Arc::clone(&replication_state);
+        let replication_offset = Arc::clone(&replication_offset);
 
         let set_hash = Arc::clone(&set_hash);
         let xadd_ids = Arc::clone(&xadd_ids);
@@ -139,6 +145,7 @@ async fn main() {
         tokio::spawn(async move {
             let mut is_multi = false;
             let mut is_replica_connection = false;
+            let mut replica_registration = None;
             let mut qued_commands: Vec<String> = Vec::new();
             let mut watched_keys: HashMap<String, u64> = HashMap::new();
 
@@ -183,6 +190,7 @@ async fn main() {
                             && matches!(command, "SET" | "DEL" | "INCR" | "DECR" | "EXPIRE" | "LPUSH" | "RPUSH")
                         {
                             let encoded = helper::encode_resp_command(&input_arg);
+                            replication_offset.fetch_add(encoded.len(), Ordering::SeqCst);
                             let _ = replication_tx.send(encoded.into_bytes());
                         }
 
@@ -245,6 +253,16 @@ async fn main() {
                         }
 
                         match command {
+                            "WAIT" => {
+                                let response = replica::wait::handle_wait(
+                                    &input_arg,
+                                    &replication_tx,
+                                    &replication_state,
+                                    &replication_offset,
+                                )
+                                .await;
+                                let _ = stream.write_all(response.as_bytes()).await;
+                            }
                             "INFO" => {
                                 let reply = inbuilt::info::info(&input_arg, is_replica);
                                 let _ = stream.write_all(reply.as_bytes()).await;
@@ -255,7 +273,18 @@ async fn main() {
                                 }
                             }
                             "REPLCONF" => {
-                                if stream.write_all(b"+OK\r\n").await.is_err() {
+                                if input_arg.get(1).is_some_and(|arg| arg.eq_ignore_ascii_case("ACK")) {
+                                    if let (Some(registration), Some(offset)) = (
+                                        replica_registration.as_ref(),
+                                        input_arg.get(2).and_then(|value| value.parse::<usize>().ok()),
+                                    ) {
+                                        replica::wait::update_replica_ack(
+                                            &replication_state,
+                                            registration,
+                                            offset,
+                                        );
+                                    }
+                                } else if stream.write_all(b"+OK\r\n").await.is_err() {
                                     return;
                                 }
                             }
@@ -282,6 +311,9 @@ async fn main() {
                                 {
                                     return;
                                 }
+                                replica_registration = Some(
+                                    replica::wait::register_replica(&replication_state),
+                                );
                                 is_replica_connection = true;
                             }
 
