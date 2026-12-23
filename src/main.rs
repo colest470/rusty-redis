@@ -25,6 +25,7 @@ mod inbuilt {
     pub mod blpop;
     pub mod watch;
     pub mod info;
+    pub mod config;
 }
 
 mod replica {
@@ -62,6 +63,17 @@ async fn main() {
         .find(|pair| pair[0] == "--port")
         .and_then(|pair| pair[1].parse::<u16>().ok())
         .unwrap_or(6379);
+
+    let rdb_dir = args
+        .windows(2)
+        .find(|pair| pair[0] == "--dir")
+        .map(|pair| pair[1].clone())
+        .unwrap_or_else(|| String::from("."));
+    let rdb_dbfilename = args
+        .windows(2)
+        .find(|pair| pair[0] == "--dbfilename")
+        .map(|pair| pair[1].clone())
+        .unwrap_or_else(|| String::from("dump.rdb"));
 
     let address = format!("127.0.0.1:{}", port);
     let listener = TcpListener::bind(address).await.unwrap();
@@ -141,6 +153,8 @@ async fn main() {
         let rpush_list = Arc::clone(&rpush_list);
         let blpop = Arc::clone(&blpop);
         let key_versions = Arc::clone(&key_versions);
+        let rdb_dir = rdb_dir.clone();
+        let rdb_dbfilename = rdb_dbfilename.clone();
 
         tokio::spawn(async move {
             let mut is_multi = false;
@@ -266,6 +280,14 @@ async fn main() {
                             "INFO" => {
                                 let reply = inbuilt::info::info(&input_arg, is_replica);
                                 let _ = stream.write_all(reply.as_bytes()).await;
+                            }
+                            "CONFIG" => {
+                                let response = inbuilt::config::config_get(
+                                    &input_arg,
+                                    &rdb_dir,
+                                    &rdb_dbfilename,
+                                );
+                                let _ = stream.write_all(response.as_bytes()).await;
                             }
                             "PING" => {
                                 if stream.write_all(b"+PONG\r\n").await.is_err() {

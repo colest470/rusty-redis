@@ -1,0 +1,21 @@
+pub fn config_get(args: &[String], dir: &str, dbfilename: &str) -> String {
+    if args.len() != 3 || !args[1].eq_ignore_ascii_case("GET") {
+        return String::from("-ERR syntax error\r\n");
+    }
+
+    let (key, value) = if args[2].eq_ignore_ascii_case("dir") {
+        ("dir", dir)
+    } else if args[2].eq_ignore_ascii_case("dbfilename") {
+        ("dbfilename", dbfilename)
+    } else {
+        return String::from("*0\r\n");
+    };
+
+    format!(
+        "*2\r\n${}\r\n{}\r\n${}\r\n{}\r\n",
+        key.len(),
+        key,
+        value.len(),
+        value,
+    )
+}
