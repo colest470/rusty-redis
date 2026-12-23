@@ -26,6 +26,8 @@ mod inbuilt {
     pub mod watch;
     pub mod info;
     pub mod config;
+    pub mod rdb;
+    pub mod keys;
 }
 
 mod replica {
@@ -126,6 +128,14 @@ async fn main() {
     let rpush_list: Arc<Mutex<HashMap<String, Vec<String>>>> = Arc::new(Mutex::new(HashMap::new()));
     let blpop: Arc<Mutex<HashMap<String, VecDeque<oneshot::Sender<String>>>>> = Arc::new(Mutex::new(HashMap::new()));
     let key_versions: KeyVersions = Arc::new(Mutex::new(HashMap::new()));
+
+    let rdb_path = std::path::Path::new(&rdb_dir).join(&rdb_dbfilename);
+    match inbuilt::rdb::load_strings(&rdb_path) {
+        Ok(snapshot) => set_hash.lock().unwrap().extend(snapshot),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => eprintln!("Failed to load RDB file {}: {error}", rdb_path.display()),
+    }
+
     let (replication_tx, _) = broadcast::channel::<Vec<u8>>(1024);
     let replication_state = replica::wait::new_replication_state();
     let replication_offset = Arc::new(AtomicUsize::new(0));
@@ -267,6 +277,15 @@ async fn main() {
                         }
 
                         match command {
+                            "KEYS" => {
+                                let response = inbuilt::keys::keys(
+                                    &input_arg,
+                                    &set_hash,
+                                    &rpush_list,
+                                    &xadd_ids,
+                                );
+                                let _ = stream.write_all(response.as_bytes()).await;
+                            }
                             "WAIT" => {
                                 let response = replica::wait::handle_wait(
                                     &input_arg,
