@@ -1,4 +1,5 @@
 use procfs::process::Process;
+use std::path::PathBuf;
 
 pub fn config_get(args: &[String], dir: &str, dbfilename: &str) -> String {
     if args.len() != 3 || !args[1].eq_ignore_ascii_case("GET") {
@@ -6,18 +7,18 @@ pub fn config_get(args: &[String], dir: &str, dbfilename: &str) -> String {
     }
 
     let (key, value) = if args[2].eq_ignore_ascii_case("dir") {
-        ("dir", dir)
+        ("dir", get_redis_cwd())
     } else if args[2].eq_ignore_ascii_case("dbfilename") {
-        ("dbfilename", dbfilename)
+        ("dbfilename", dbfilename.to_string())
     } else if args[2].eq_ignore_ascii_case("appendonly") {
-        ("appendonly", "no")
+        ("appendonly", "no".to_string())
     } else if args[2].eq_ignore_ascii_case("appendonlydir") {
-        ("appendonlydir", "appendonlydir")
+        ("appendonlydir", "appendonlydir".to_string())
     } else if args[2].eq_ignore_ascii_case("appendfilename") {
-        ("appendfilename", "appendonly.aof")
+        ("appendfilename", "appendonly.aof".to_string())
     } else if args[2].eq_ignore_ascii_case("appendfsync") {
-        ("appendfsync", "everysec")
-    }else {
+        ("appendfsync", "everysec".to_string())
+    } else {
         return String::from("*0\r\n");
     };
 
@@ -30,7 +31,15 @@ pub fn config_get(args: &[String], dir: &str, dbfilename: &str) -> String {
     )
 }
 
-fn get_redis_cwd(pid: i32) -> procfs::ProcResult<std::path::PathBuf> {
+fn get_redis_cwd() -> String {
+    let pid = std::process::id() as i32;
+    match get_process_cwd(pid) {
+        Ok(path) => path.to_string_lossy().into_owned(),
+        Err(_) => String::from("."),
+    }
+}
+
+fn get_process_cwd(pid: i32) -> procfs::ProcResult<PathBuf> {
     let process = Process::new(pid)?;
     process.cwd()
 }
