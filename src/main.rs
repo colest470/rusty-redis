@@ -45,6 +45,8 @@ use inbuilt::{
 };
 use inbuilt::watch::{mark_modified, mark_set_modified, KeyVersions};
 
+use crate::inbuilt::config;
+
 #[tokio::main]
 async fn main() {
     let args: Vec<_> = env::args().collect();
@@ -76,6 +78,11 @@ async fn main() {
         .find(|pair| pair[0] == "--dbfilename")
         .map(|pair| pair[1].clone())
         .unwrap_or_else(|| String::from("dump.rdb"));
+
+    // $ ./your_program.sh --dir /tmp/aof-5146 --appendonly yes --appenddirname apple --appendfilename blueberry.aof --appendfsync always
+    let (appendonly_bool, appenddirname, appendfilename, appendfsync) = helper::append_args(&args);
+
+    config::config_set(appendonly_bool, appenddirname, appendfilename, appendfsync);
 
     let address = format!("127.0.0.1:{}", port);
     let listener = TcpListener::bind(address).await.unwrap();

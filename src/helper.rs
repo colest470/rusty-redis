@@ -136,3 +136,48 @@ pub fn encode_resp_command(args: &[String]) -> String {
     }
     out
 }
+
+pub fn append_args(args: &[String]) -> (bool, String, String, String) {
+    let mut appendonly_bool: bool = false;
+    let mut appenddirname = String::new();
+    let mut appendfilename = String::new();
+    let mut appendfsync = String::new();
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--appendonly" => {
+                if let Some(val) = args.get(i + 1) {
+                    match val.as_str() {
+                        "yes" => appendonly_bool = true,
+                        "no" => appendonly_bool = false,
+                        other => eprintln!("Invalid --appendonly value: {other}"),
+                    }
+                    i += 1; // consume value
+                }
+            }
+            "--appenddirname" => {
+                if let Some(val) = args.get(i + 1) {
+                    appenddirname = val.clone();
+                    i += 1;
+                }
+            }
+            "--appendfilename" => {
+                if let Some(val) = args.get(i + 1) {
+                    appendfilename = val.clone();
+                    i += 1;
+                }
+            }
+            "--appendfsync" => {
+                if let Some(val) = args.get(i + 1) {
+                    appendfsync = val.clone();
+                    i += 1;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+
+    (appendonly_bool, appenddirname, appendfilename, appendfsync)
+}
