@@ -7,7 +7,15 @@ pub fn config_get(args: &[String], dir: &str, dbfilename: &str) -> String {
         ("dir", dir)
     } else if args[2].eq_ignore_ascii_case("dbfilename") {
         ("dbfilename", dbfilename)
-    } else {
+    } else if args[2].eq_ignore_ascii_case("appendonly") {
+        ("appendonly", "no")
+    } else if args[2].eq_ignore_ascii_case("appendonlydir") {
+        ("appendonlydir", "appendonlydir")
+    } else if args[2].eq_ignore_ascii_case("appendfilename") {
+        ("appendfilename", "appendonly.aof")
+    } else if args[2].eq_ignore_ascii_case("appendfsync") {
+        ("appendfsync", "everysec")
+    }else {
         return String::from("*0\r\n");
     };
 
