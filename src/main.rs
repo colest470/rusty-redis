@@ -70,7 +70,7 @@ async fn main() {
         .windows(2)
         .find(|pair| pair[0] == "--dir")
         .map(|pair| pair[1].clone())
-        .unwrap_or_else(|| String::from("."));
+        .unwrap_or_else(|| String::from("/app"));
     let rdb_dbfilename = args
         .windows(2)
         .find(|pair| pair[0] == "--dbfilename")
