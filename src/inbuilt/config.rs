@@ -1,3 +1,5 @@
+use procfs::process::Process;
+
 pub fn config_get(args: &[String], dir: &str, dbfilename: &str) -> String {
     if args.len() != 3 || !args[1].eq_ignore_ascii_case("GET") {
         return String::from("-ERR syntax error\r\n");
@@ -26,4 +28,9 @@ pub fn config_get(args: &[String], dir: &str, dbfilename: &str) -> String {
         value.len(),
         value,
     )
+}
+
+fn get_redis_cwd(pid: i32) -> procfs::ProcResult<std::path::PathBuf> {
+    let process = Process::new(pid)?;
+    process.cwd()
 }
