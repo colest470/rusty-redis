@@ -7,7 +7,7 @@ pub fn config_get(args: &[String], dir: &str, dbfilename: &str) -> String {
     }
 
     let (key, value) = if args[2].eq_ignore_ascii_case("dir") {
-        ("dir", dir.to_string())
+        ("dir", get_redis_cwd())
     } else if args[2].eq_ignore_ascii_case("dbfilename") {
         ("dbfilename", dbfilename.to_string())
     } else if args[2].eq_ignore_ascii_case("appendonly") {
