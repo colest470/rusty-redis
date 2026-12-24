@@ -1,13 +1,13 @@
 use procfs::process::Process;
 use std::path::PathBuf;
 
-pub fn config_get(args: &[String], _dir: &str, dbfilename: &str) -> String {
+pub fn config_get(args: &[String], dir: &str, dbfilename: &str) -> String {
     if args.len() != 3 || !args[1].eq_ignore_ascii_case("GET") {
         return String::from("-ERR syntax error\r\n");
     }
 
     let (key, value) = if args[2].eq_ignore_ascii_case("dir") {
-        ("dir", get_redis_cwd())
+        ("dir", dir.to_string())
     } else if args[2].eq_ignore_ascii_case("dbfilename") {
         ("dbfilename", dbfilename.to_string())
     } else if args[2].eq_ignore_ascii_case("appendonly") {
