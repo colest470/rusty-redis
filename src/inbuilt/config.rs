@@ -24,11 +24,7 @@ fn append_state() -> &'static RwLock<AppendElements> {
     APPEND_STATE.get_or_init(|| RwLock::new(AppendElements::default()))
 }
 
-pub fn config_get(
-    args: &[String],
-    dir: &str,
-    dbfilename: &str,
-) -> String {
+pub fn config_get(args: &[String], dir: &str, dbfilename: &str,) -> String {
     if args.len() != 3 || !args[1].eq_ignore_ascii_case("GET") {
         return String::from("-ERR syntax error\r\n");
     }
@@ -69,7 +65,13 @@ pub fn config_set(
 ) {
     let mut append = append_state().write().expect("append_state lock poisoned");
     append.appendonly = appendonly_bool;
-    append.appenddirname = appenddirname;
-    append.appendfilename = appendfilename;
-    append.appendfsync = appendfsync;
+    if !appenddirname.is_empty() {
+        append.appenddirname = appenddirname;
+    }
+    if !appendfilename.is_empty() {
+        append.appendfilename = appendfilename;
+    }
+    if !appendfsync.is_empty() {
+        append.appendfsync = appendfsync;
+    }
 }
