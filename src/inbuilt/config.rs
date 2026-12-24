@@ -1,3 +1,5 @@
+use std::sync::{OnceLock, RwLock};
+
 #[derive(Debug, Clone)]
 pub struct AppendElements {
     pub appendonly: bool,
@@ -17,11 +19,15 @@ impl Default for AppendElements {
     }
 }
 
+fn append_state() -> &'static RwLock<AppendElements> {
+    static APPEND_STATE: OnceLock<RwLock<AppendElements>> = OnceLock::new();
+    APPEND_STATE.get_or_init(|| RwLock::new(AppendElements::default()))
+}
+
 pub fn config_get(
     args: &[String],
     dir: &str,
     dbfilename: &str,
-    append: &AppendElements,
 ) -> String {
     if args.len() != 3 || !args[1].eq_ignore_ascii_case("GET") {
         return String::from("-ERR syntax error\r\n");
@@ -31,16 +37,19 @@ pub fn config_get(
         ("dir", dir.to_string())
     } else if args[2].eq_ignore_ascii_case("dbfilename") {
         ("dbfilename", dbfilename.to_string())
-    } else if args[2].eq_ignore_ascii_case("appendonly") {
-        ("appendonly", if append.appendonly { "yes" } else { "no" }.to_string())
-    } else if args[2].eq_ignore_ascii_case("appenddirname") {
-        ("appenddirname", append.appenddirname.clone())
-    } else if args[2].eq_ignore_ascii_case("appendfilename") {
-        ("appendfilename", append.appendfilename.clone())
-    } else if args[2].eq_ignore_ascii_case("appendfsync") {
-        ("appendfsync", append.appendfsync.clone())
     } else {
-        return String::from("*0\r\n");
+        let append = append_state().read().expect("append_state lock poisoned");
+        if args[2].eq_ignore_ascii_case("appendonly") {
+            ("appendonly", if append.appendonly { "yes" } else { "no" }.to_string())
+        } else if args[2].eq_ignore_ascii_case("appenddirname") {
+            ("appenddirname", append.appenddirname.clone())
+        } else if args[2].eq_ignore_ascii_case("appendfilename") {
+            ("appendfilename", append.appendfilename.clone())
+        } else if args[2].eq_ignore_ascii_case("appendfsync") {
+            ("appendfsync", append.appendfsync.clone())
+        } else {
+            return String::from("*0\r\n");
+        }
     };
 
     format!(
@@ -53,12 +62,12 @@ pub fn config_get(
 }
 
 pub fn config_set(
-    append: &mut AppendElements,
     appendonly_bool: bool,
     appenddirname: String,
     appendfilename: String,
     appendfsync: String,
 ) {
+    let mut append = append_state().write().expect("append_state lock poisoned");
     append.appendonly = appendonly_bool;
     append.appenddirname = appenddirname;
     append.appendfilename = appendfilename;
