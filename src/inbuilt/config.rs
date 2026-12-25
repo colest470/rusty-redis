@@ -2,6 +2,7 @@ use std::sync::{OnceLock, RwLock};
 use std::fs;
 use std::io::{self, BufWriter, Write};
 use std::path::PathBuf;
+use std::path::Path;
 
 #[derive(Debug, Clone)]
 pub struct AppendElements {
@@ -139,11 +140,32 @@ pub fn config_action() -> io::Result<String> {
             eprintln!("Error creating file: {err}");
         })?;
 
-    let mut writer: BufWriter<fs::File> = BufWriter::new(manifest_file);
-    writer.write_all("file appendonly.aof.1.incr.aof seq 1 type i".as_bytes()).inspect_err(|err| {
-        eprintln!("Error writing to file");
-    })?;
-    writer.flush()?;
+    // let mut writer: BufWriter<fs::File> = BufWriter::new(manifest_file);
+    // writer.write_all("file appendonly.aof.1.incr.aof seq 1 type i".as_bytes()).inspect_err(|err| {
+    //     eprintln!("Error writing to file: {err}");
+    // })?;
+    // writer.flush()?;
+
+    ensure_manifest(&manifest_filepath, "file appendonly.aof.1.incr.aof seq 1 type i").unwrap();
 
     Ok(target_dir.to_string_lossy().into_owned())
+}
+
+fn ensure_manifest(manifest_filepath: &Path, entry: &str) -> io::Result<()> {
+    let existed = manifest_filepath.exists();
+
+    let manifest_file = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(manifest_filepath)
+        .inspect_err(|err| eprintln!("Error opening manifest: {err}"))?;
+
+    if !existed {
+        let mut writer = BufWriter::new(manifest_file);
+        writeln!(writer, "{entry}")
+            .inspect_err(|err| eprintln!("Error writing manifest: {err}"))?;
+        writer.flush()?;
+    }
+
+    Ok(())
 }
