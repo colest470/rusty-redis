@@ -1,6 +1,7 @@
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use std::collections::{HashMap, VecDeque};
+use std::io::BufWriter;
 use std::sync::{Arc, Mutex};
 use tokio::sync::{broadcast, oneshot};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -232,8 +233,11 @@ async fn main() {
                         if appendfsync.as_str() == "always" {
                             let directory_path = PathBuf::from(&rdb_dir).join(&appenddirname);
 
-                            let incremental_filename = format!("{}.1.incr.aof", appendfilename);
-                            let filepath = directory_path.join(&incremental_filename);
+                            let manifest_filename = format!("{}.manifest", appendfilename);
+                            let filepath = directory_path.join(&manifest_filename);
+
+                            // let writer = BufWriter::new(manifest_filename);
+                            // read the filename from the manifest and the fileath to the function below
 
                             let _ = config::write_dbfile(filepath, helper::encode_resp_command(&input_arg));
                         }
