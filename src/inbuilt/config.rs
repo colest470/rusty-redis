@@ -1,6 +1,6 @@
 use std::sync::{OnceLock, RwLock};
 use std::fs;
-use std::io;
+use std::io::{self, BufWriter, Write};
 use std::path::PathBuf;
 
 #[derive(Debug, Clone)]
@@ -127,6 +127,23 @@ pub fn config_action() -> io::Result<String> {
         .inspect_err(|err| {
             eprintln!("Error creating file: {err}");
         })?;
+
+    let manifest_filename = format!("{}.manifest", append_struct.appendfilename);
+    let manifest_filepath = target_dir.join(manifest_filename);
+
+    let manifest_file = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&manifest_filepath)
+        .inspect_err(|err| {
+            eprintln!("Error creating file: {err}");
+        })?;
+
+    let mut writer: BufWriter<fs::File> = BufWriter::new(manifest_file);
+    writer.write_all("file appendonly.aof.1.incr.aof seq 1 type i".as_bytes()).inspect_err(|err| {
+        eprintln!("Error writing to file");
+    })?;
+    writer.flush()?;
 
     Ok(target_dir.to_string_lossy().into_owned())
 }
