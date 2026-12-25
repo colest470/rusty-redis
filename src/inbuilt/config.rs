@@ -1,5 +1,5 @@
 use std::sync::{OnceLock, RwLock};
-use std::fs;
+use std::fs::{self, OpenOptions};
 use std::io::{self, BufWriter, Write};
 use std::path::PathBuf;
 use std::path::Path;
@@ -121,38 +121,56 @@ pub fn config_action() -> io::Result<String> {
     let incremental_filename = format!("{}.1.incr.aof", append_struct.appendfilename);
     let filepath = target_dir.join(&incremental_filename);
 
-    fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&filepath)
-        .inspect_err(|err| {
-            eprintln!("Error creating file: {err}");
-        })?;
+    // fs::OpenOptions::new()
+    //     .create(true)
+    //     .append(true)
+    //     .open(&filepath)
+    //     .inspect_err(|err| {
+    //         eprintln!("Error creating file: {err}");
+    //     })?;
+
+    ensure_file(&filepath, &incremental_filename)?;
 
     let manifest_filename = format!("{}.manifest", append_struct.appendfilename);
     let manifest_filepath = target_dir.join(manifest_filename);
 
     let manifest_entry = format!("file {incremental_filename} seq 1 type i");
-    ensure_manifest(&manifest_filepath, &manifest_entry)?;
+    ensure_file(&manifest_filepath, &manifest_entry)?;
 
     Ok(target_dir.to_string_lossy().into_owned())
 }
 
-fn ensure_manifest(manifest_filepath: &Path, entry: &str) -> io::Result<()> {
-    let existed = manifest_filepath.exists();
+fn ensure_file(filepath: &Path, entry: &str) -> io::Result<()> {
+    let existed = filepath.exists();
 
-    let manifest_file = fs::OpenOptions::new()
+    let file = OpenOptions::new()
         .create(true)
         .append(true)
-        .open(manifest_filepath)
+        .open(filepath)
         .inspect_err(|err| eprintln!("Error opening manifest: {err}"))?;
 
     if !existed {
-        let mut writer = BufWriter::new(manifest_file);
+        let mut writer = BufWriter::new(file);
         writeln!(writer, "{entry}")
             .inspect_err(|err| eprintln!("Error writing manifest: {err}"))?;
         writer.flush()?;
     }
+
+    Ok(())
+}
+
+pub fn write_dbfile(filepath: PathBuf, contents: String) -> io::Result<()> {
+    let file = OpenOptions::new()
+    .create(true)
+    .append(true)
+    .open(filepath)
+    .inspect_err(|err| eprintln!("Error opening file: {err}"))?;
+
+    println!("{:?}", contents);
+
+    let mut writer = BufWriter::new(file);
+    write!(writer, "{contents}").inspect_err(|err| eprintln!("Error writing to the db file: {err}"))?;
+    writer.flush()?;
 
     Ok(())
 }

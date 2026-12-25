@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::{broadcast, oneshot};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::env;
+use std::path::PathBuf;
 
 mod helper;
 
@@ -82,7 +83,7 @@ async fn main() {
     // $ ./your_program.sh --dir /tmp/aof-5146 --appendonly yes --appenddirname apple --appendfilename blueberry.aof --appendfsync always
     let (appendonly_bool, appenddirname, appendfilename, appendfsync) = helper::append_args(&args);
 
-    config::config_set(rdb_dir.clone(), rdb_dbfilename.clone(), appendonly_bool, appenddirname, appendfilename, appendfsync);
+    config::config_set(rdb_dir.clone(), rdb_dbfilename.clone(), appendonly_bool.clone(), appenddirname.clone(), appendfilename.clone(), appendfsync.clone());
 
     let address = format!("127.0.0.1:{}", port);
     let listener = TcpListener::bind(address).await.unwrap();
@@ -172,6 +173,9 @@ async fn main() {
         let key_versions = Arc::clone(&key_versions);
         let rdb_dir = rdb_dir.clone();
         let rdb_dbfilename = rdb_dbfilename.clone();
+        let appendfsync = appendfsync.clone();
+        let appendfilename = appendfilename.clone();
+        let appenddirname = appenddirname.clone();
 
         tokio::spawn(async move {
             let mut is_multi = false;
@@ -223,6 +227,15 @@ async fn main() {
                             let encoded = helper::encode_resp_command(&input_arg);
                             replication_offset.fetch_add(encoded.len(), Ordering::SeqCst);
                             let _ = replication_tx.send(encoded.into_bytes());
+                        }
+
+                        if appendfsync.as_str() == "always" {
+                            let directory_path = PathBuf::from(&rdb_dir).join(&appenddirname);
+
+                            let incremental_filename = format!("{}.1.incr.aof", appendfilename);
+                            let filepath = directory_path.join(&incremental_filename);
+
+                            let _ = config::write_dbfile(filepath, helper::encode_resp_command(&input_arg));
                         }
 
                         if command == "MULTI" {
