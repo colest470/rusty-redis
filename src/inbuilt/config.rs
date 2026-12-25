@@ -109,22 +109,23 @@ pub fn config_action() -> io::Result<String> {
     let target_dir = if append_struct.appendonly {
         PathBuf::from(&append_struct.dir)
             .join(&append_struct.appenddirname)
-            .to_string_lossy()
-            .into_owned()
     } else {
-        append_struct.appenddirname.clone()
+        PathBuf::from(&append_struct.appenddirname)
     };
 
     fs::create_dir_all(&target_dir).inspect_err(|err| {
         eprintln!("Error creating directory: {err}");
     })?;
-    
-    //create file in the dir
-    let filepath = PathBuf::from(&target_dir).join(&append_struct.filename).to_string_lossy().into_owned();
 
-    fs::OpenOptions::new().create(true).append(true).open(filepath).inspect_err(|err| {
-        eprintln!("Error creating file:{err}");
-    })?;
+    let filepath = target_dir.join(&append_struct.appendfilename);
 
-    Ok(target_dir)
+    fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&filepath)
+        .inspect_err(|err| {
+            eprintln!("Error creating file: {err}");
+        })?;
+
+    Ok(target_dir.to_string_lossy().into_owned())
 }
