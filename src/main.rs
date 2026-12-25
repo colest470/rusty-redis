@@ -82,7 +82,7 @@ async fn main() {
     // $ ./your_program.sh --dir /tmp/aof-5146 --appendonly yes --appenddirname apple --appendfilename blueberry.aof --appendfsync always
     let (appendonly_bool, appenddirname, appendfilename, appendfsync) = helper::append_args(&args);
 
-    config::config_set(appendonly_bool, appenddirname, appendfilename, appendfsync);
+    config::config_set(rdb_dir.clone(), rdb_dbfilename.clone(), appendonly_bool, appenddirname, appendfilename, appendfsync);
 
     let address = format!("127.0.0.1:{}", port);
     let listener = TcpListener::bind(address).await.unwrap();

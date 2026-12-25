@@ -1,7 +1,15 @@
+use core::error;
 use std::sync::{OnceLock, RwLock};
+use std::fs;
+use std::io;
+use std::path::PathBuf;
+
+use anyhow::Error;
 
 #[derive(Debug, Clone)]
 pub struct AppendElements {
+    dir: String,
+    filename: String,
     pub appendonly: bool,
     pub appenddirname: String,
     pub appendfilename: String,
@@ -11,6 +19,8 @@ pub struct AppendElements {
 impl Default for AppendElements {
     fn default() -> Self {
         Self {
+            dir: String::from("/app"),
+            filename: String::from("dbfilename"),
             appendonly: false,
             appenddirname: String::from("appendonlydir"),
             appendfilename: String::from("appendonly.aof"),
@@ -58,6 +68,8 @@ pub fn config_get(args: &[String], dir: &str, dbfilename: &str,) -> String {
 }
 
 pub fn config_set(
+    rdb_dir: String,
+    rdb_filename: String,
     appendonly_bool: bool,
     appenddirname: String,
     appendfilename: String,
@@ -74,4 +86,36 @@ pub fn config_set(
     if !appendfsync.is_empty() {
         append.appendfsync = appendfsync;
     }
+    if !rdb_dir.is_empty() {
+        append.dir = rdb_dir;
+    }
+    if !rdb_filename.is_empty() {
+        append.filename = rdb_filename;
+    }
+
+    match config_action() {
+        Ok(s) => {
+            println!("Directory created: {}", s);
+        },
+        Err(e) => println!("Error creating directory: {e}")
+    }
+}
+
+fn config_action() -> io::Result<String> {
+    let append_struct = append_state().read().expect("append lock state poisoned!");
+
+    let target_dir = if append_struct.appendonly {
+        PathBuf::from(&append_struct.dir)
+            .join(&append_struct.appenddirname)
+            .to_string_lossy()
+            .into_owned()
+    } else {
+        append_struct.appenddirname.clone()
+    };
+
+    fs::create_dir_all(&target_dir).inspect_err(|err| {
+        eprintln!("Error creating directory: {err}");
+    })?;
+
+    Ok(target_dir)
 }
