@@ -1,10 +1,7 @@
-use core::error;
 use std::sync::{OnceLock, RwLock};
 use std::fs;
 use std::io;
 use std::path::PathBuf;
-
-use anyhow::Error;
 
 #[derive(Debug, Clone)]
 pub struct AppendElements {
@@ -93,15 +90,17 @@ pub fn config_set(
         append.filename = rdb_filename;
     }
 
-    match config_action() {
-        Ok(s) => {
-            println!("Directory created: {}", s);
-        },
-        Err(e) => println!("Error creating directory: {e}")
+    if append_state().read().expect("Lock is poisoned").appendonly {
+        match config_action() {
+            Ok(s) => {
+                println!("Directory created: {}", s);
+            },
+            Err(e) => println!("Error creating directory: {e}")
+        }
     }
 }
 
-fn config_action() -> io::Result<String> {
+pub fn config_action() -> io::Result<String> {
     let append_struct = append_state().read().expect("append lock state poisoned!");
 
     let target_dir = if append_struct.appendonly {
