@@ -117,7 +117,8 @@ pub fn config_action() -> io::Result<String> {
         eprintln!("Error creating directory: {err}");
     })?;
 
-    let filepath = target_dir.join(&append_struct.appendfilename);
+    let incremental_filename = format!("{}.1.incr.aof", append_struct.appendfilename);
+    let filepath = target_dir.join(incremental_filename);
 
     fs::OpenOptions::new()
         .create(true)
