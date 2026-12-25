@@ -119,7 +119,7 @@ pub fn config_action() -> io::Result<String> {
     })?;
 
     let incremental_filename = format!("{}.1.incr.aof", append_struct.appendfilename);
-    let filepath = target_dir.join(incremental_filename);
+    let filepath = target_dir.join(&incremental_filename);
 
     fs::OpenOptions::new()
         .create(true)
@@ -132,21 +132,8 @@ pub fn config_action() -> io::Result<String> {
     let manifest_filename = format!("{}.manifest", append_struct.appendfilename);
     let manifest_filepath = target_dir.join(manifest_filename);
 
-    let manifest_file = fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&manifest_filepath)
-        .inspect_err(|err| {
-            eprintln!("Error creating file: {err}");
-        })?;
-
-    // let mut writer: BufWriter<fs::File> = BufWriter::new(manifest_file);
-    // writer.write_all("file appendonly.aof.1.incr.aof seq 1 type i".as_bytes()).inspect_err(|err| {
-    //     eprintln!("Error writing to file: {err}");
-    // })?;
-    // writer.flush()?;
-
-    ensure_manifest(&manifest_filepath, "file appendonly.aof.1.incr.aof seq 1 type i").unwrap();
+    let manifest_entry = format!("file {incremental_filename} seq 1 type i");
+    ensure_manifest(&manifest_filepath, &manifest_entry)?;
 
     Ok(target_dir.to_string_lossy().into_owned())
 }
