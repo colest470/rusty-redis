@@ -118,6 +118,13 @@ pub fn config_action() -> io::Result<String> {
     fs::create_dir_all(&target_dir).inspect_err(|err| {
         eprintln!("Error creating directory: {err}");
     })?;
+    
+    //create file in the dir
+    let filepath = PathBuf::from(&target_dir).join(&append_struct.filename).to_string_lossy().into_owned();
+
+    fs::OpenOptions::new().create(true).append(true).open(filepath).inspect_err(|err| {
+        eprintln!("Error creating file:{err}");
+    })?;
 
     Ok(target_dir)
 }
