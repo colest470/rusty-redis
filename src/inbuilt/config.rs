@@ -90,7 +90,10 @@ pub fn config_set(
         append.filename = rdb_filename;
     }
 
-    if append_state().read().expect("Lock is poisoned").appendonly {
+    let appendonly = append.appendonly;
+    drop(append);
+
+    if appendonly {
         match config_action() {
             Ok(s) => {
                 println!("Directory created: {}", s);
