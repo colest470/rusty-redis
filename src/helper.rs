@@ -1,7 +1,9 @@
+use std::path::PathBuf;
 use std::time::{Duration};
-use std::thread;
+use std::{io, thread};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
+use std::fs;
 
 pub fn parse_command(input: &[u8]) -> Option<Vec<String>> {
     let mut parts = input.split(|&b| b == b'\n');
@@ -181,3 +183,9 @@ pub fn append_args(args: &[String]) -> (bool, String, String, String) {
 
     (appendonly_bool, appenddirname, appendfilename, appendfsync)
 }
+
+pub fn read_file(filepath: PathBuf) -> io::Result<String> {
+    let content = fs::read_to_string(filepath.as_os_str()).inspect_err(|err| eprint!("Error reading file: {err}"))?;
+
+    Ok(content)
+} 

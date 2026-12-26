@@ -234,12 +234,15 @@ async fn main() {
                             let directory_path = PathBuf::from(&rdb_dir).join(&appenddirname);
 
                             let manifest_filename = format!("{}.manifest", appendfilename);
-                            let filepath = directory_path.join(&manifest_filename);
+                            let manifest_filepath = directory_path.join(manifest_filename.clone());
 
-                            // let writer = BufWriter::new(manifest_filename);
-                            // read the filename from the manifest and the fileath to the function below
+                            let manifest_res = helper::read_file(manifest_filepath.clone()).unwrap();
 
-                            let _ = config::write_dbfile(filepath, helper::encode_resp_command(&input_arg));
+                            let db_filename = manifest_res.split_whitespace().nth(1).unwrap();
+
+                            let db_directory = PathBuf::from(&directory_path).join(db_filename);
+
+                            let _ = config::write_dbfile(db_directory, helper::encode_resp_command(&input_arg));
                         }
 
                         if command == "MULTI" {
