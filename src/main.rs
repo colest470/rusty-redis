@@ -1,6 +1,7 @@
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use std::collections::{HashMap, VecDeque};
+use std::fs::OpenOptions;
 use std::sync::{Arc, Mutex};
 use tokio::sync::{broadcast, oneshot};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -84,6 +85,21 @@ async fn main() {
     let (appendonly_bool, appenddirname, appendfilename, appendfsync) = helper::append_args(&args);
 
     config::config_set(rdb_dir.clone(), rdb_dbfilename.clone(), appendonly_bool.clone(), appenddirname.clone(), appendfilename.clone(), appendfsync.clone());
+
+    if appendonly_bool {
+        let directory_path = PathBuf::from(&rdb_dir).join(&appenddirname);
+
+        let manifest_filename = format!("{}.manifest", appendfilename);
+        let manifest_filepath = directory_path.join(manifest_filename.clone());
+
+        if let Ok(manifest) = helper::read_file(manifest_filepath) {
+            if let Some(db_filename) = manifest.split_whitespace().nth(1) {
+                let db_path = directory_path.join(db_filename);
+                let db_command = helper::read_file(db_path).unwrap_or_else(|_| String::new());
+                println!("Loaded AOF commands from {}: {}", db_filename, db_command);
+            }
+        }
+    }
 
     let address = format!("127.0.0.1:{}", port);
     let listener = TcpListener::bind(address).await.unwrap();
