@@ -1,7 +1,6 @@
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use std::collections::{HashMap, VecDeque};
-use std::fs::OpenOptions;
 use std::sync::{Arc, Mutex};
 use tokio::sync::{broadcast, oneshot};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -154,8 +153,8 @@ async fn main() {
                 let incremental_filename = manifest.lines().find_map(|line| {
                     let fields: Vec<_> = line.split_whitespace().collect();
                     if fields.first() == Some(&"file")
-                        && fields.get(3) == Some(&"type")
-                        && fields.get(4) == Some(&"i")
+                        && fields.get(4) == Some(&"type")
+                        && fields.get(5) == Some(&"i")
                     {
                         fields.get(1).copied()
                     } else {
