@@ -120,16 +120,11 @@ pub fn config_action() -> io::Result<String> {
 
     let incremental_filename = format!("{}.1.incr.aof", append_struct.appendfilename);
     let filepath = target_dir.join(&incremental_filename);
-
-    // fs::OpenOptions::new()
-    //     .create(true)
-    //     .append(true)
-    //     .open(&filepath)
-    //     .inspect_err(|err| {
-    //         eprintln!("Error creating file: {err}");
-    //     })?;
-
-    ensure_file(&filepath, &incremental_filename)?;
+    OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&filepath)
+        .inspect_err(|err| eprintln!("Error creating incremental AOF: {err}"))?;
 
     let manifest_filename = format!("{}.manifest", append_struct.appendfilename);
     let manifest_filepath = target_dir.join(manifest_filename);

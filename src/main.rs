@@ -1,7 +1,6 @@
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use std::collections::{HashMap, VecDeque};
-use std::io::BufWriter;
 use std::sync::{Arc, Mutex};
 use tokio::sync::{broadcast, oneshot};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -175,6 +174,7 @@ async fn main() {
         let rdb_dir = rdb_dir.clone();
         let rdb_dbfilename = rdb_dbfilename.clone();
         let appendfsync = appendfsync.clone();
+        let appendonly_bool = appendonly_bool;
         let appendfilename = appendfilename.clone();
         let appenddirname = appenddirname.clone();
 
@@ -230,19 +230,21 @@ async fn main() {
                             let _ = replication_tx.send(encoded.into_bytes());
                         }
 
-                        if appendfsync.as_str() == "always" {
+                        if appendonly_bool && appendfsync == "always" && command == "SET" {
                             let directory_path = PathBuf::from(&rdb_dir).join(&appenddirname);
 
                             let manifest_filename = format!("{}.manifest", appendfilename);
                             let manifest_filepath = directory_path.join(manifest_filename.clone());
 
-                            let manifest_res = helper::read_file(manifest_filepath.clone()).unwrap();
-
-                            let db_filename = manifest_res.split_whitespace().nth(1).unwrap();
-
-                            let db_directory = PathBuf::from(&directory_path).join(db_filename);
-
-                            let _ = config::write_dbfile(db_directory, helper::encode_resp_command(&input_arg));
+                            if let Ok(manifest) = helper::read_file(manifest_filepath) {
+                                if let Some(db_filename) = manifest.split_whitespace().nth(1) {
+                                    let db_path = directory_path.join(db_filename);
+                                    let encoded = helper::encode_resp_command(&input_arg);
+                                    if let Err(error) = config::write_dbfile(db_path, encoded) {
+                                        eprintln!("Failed to append command to AOF: {error}");
+                                    }
+                                }
+                            }
                         }
 
                         if command == "MULTI" {
