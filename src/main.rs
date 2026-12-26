@@ -97,6 +97,23 @@ async fn main() {
                 let db_path = directory_path.join(db_filename);
                 let db_command = helper::read_file(db_path).unwrap_or_else(|_| String::new());
                 println!("Loaded AOF commands from {}: {}", db_filename, db_command);
+
+                for line in db_command.lines() {
+                    let args: Vec<String> = line
+                        .split_whitespace()
+                        .map(String::from)
+                        .collect();
+
+                    match args.first().map(String::as_str) {
+                        Some("SET") => {
+                            set_get(args, &Arc::new(Mutex::new(HashMap::new())));
+                        }
+                        Some("INCR") => {
+                            increment(args, &Arc::new(Mutex::new(HashMap::new())));
+                        }
+                        _ => {}
+                    }
+                }
             }
         }
     }
