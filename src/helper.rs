@@ -33,6 +33,46 @@ pub fn parse_command(input: &[u8]) -> Option<Vec<String>> {
     Some(args)
 }
 
+pub fn parse_resp_commands(input: &[u8]) -> Option<Vec<Vec<String>>> {
+    let mut offset = 0;
+    let mut commands = Vec::new();
+
+    while offset < input.len() {
+        let array_header = read_resp_line(input, &mut offset)?;
+        let count = std::str::from_utf8(array_header.strip_prefix(b"*")?)
+            .ok()?
+            .parse::<usize>()
+            .ok()?;
+        let mut args = Vec::with_capacity(count);
+
+        for _ in 0..count {
+            let bulk_header = read_resp_line(input, &mut offset)?;
+            let length = std::str::from_utf8(bulk_header.strip_prefix(b"$")?)
+                .ok()?
+                .parse::<usize>()
+                .ok()?;
+            let end = offset.checked_add(length)?;
+            if end + 2 > input.len() || &input[end..end + 2] != b"\r\n" {
+                return None;
+            }
+            args.push(String::from_utf8(input[offset..end].to_vec()).ok()?);
+            offset = end + 2;
+        }
+
+        commands.push(args);
+    }
+
+    Some(commands)
+}
+
+fn read_resp_line<'a>(input: &'a [u8], offset: &mut usize) -> Option<&'a [u8]> {
+    let remaining = input.get(*offset..)?;
+    let line_end = remaining.windows(2).position(|window| window == b"\r\n")?;
+    let line = &remaining[..line_end];
+    *offset += line_end + 2;
+    Some(line)
+}
+
 fn strip_cr(line: &[u8]) -> &[u8] {
     if line.last() == Some(&b'\r') { &line[..line.len() - 1] } else { line }
 }

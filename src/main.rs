@@ -86,38 +86,6 @@ async fn main() {
 
     config::config_set(rdb_dir.clone(), rdb_dbfilename.clone(), appendonly_bool.clone(), appenddirname.clone(), appendfilename.clone(), appendfsync.clone());
 
-    if appendonly_bool {
-        let directory_path = PathBuf::from(&rdb_dir).join(&appenddirname);
-
-        let manifest_filename = format!("{}.manifest", appendfilename);
-        let manifest_filepath = directory_path.join(manifest_filename.clone());
-
-        if let Ok(manifest) = helper::read_file(manifest_filepath) {
-            if let Some(db_filename) = manifest.split_whitespace().nth(1) {
-                let db_path = directory_path.join(db_filename);
-                let db_command = helper::read_file(db_path).unwrap_or_else(|_| String::new());
-                println!("Loaded AOF commands from {}: {}", db_filename, db_command);
-
-                for line in db_command.lines() {
-                    let args: Vec<String> = line
-                        .split_whitespace()
-                        .map(String::from)
-                        .collect();
-
-                    match args.first().map(String::as_str) {
-                        Some("SET") => {
-                            set_get(args, &Arc::new(Mutex::new(HashMap::new())));
-                        }
-                        Some("INCR") => {
-                            increment(args, &Arc::new(Mutex::new(HashMap::new())));
-                        }
-                        _ => {}
-                    }
-                }
-            }
-        }
-    }
-
     let address = format!("127.0.0.1:{}", port);
     let listener = TcpListener::bind(address).await.unwrap();
 
@@ -175,6 +143,46 @@ async fn main() {
         Ok(snapshot) => set_hash.lock().unwrap().extend(snapshot),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => eprintln!("Failed to load RDB file {}: {error}", rdb_path.display()),
+    }
+
+    if appendonly_bool {
+        let directory_path = PathBuf::from(&rdb_dir).join(&appenddirname);
+        let manifest_path = directory_path.join(format!("{appendfilename}.manifest"));
+
+        match std::fs::read_to_string(&manifest_path) {
+            Ok(manifest) => {
+                let incremental_filename = manifest.lines().find_map(|line| {
+                    let fields: Vec<_> = line.split_whitespace().collect();
+                    if fields.first() == Some(&"file")
+                        && fields.get(3) == Some(&"type")
+                        && fields.get(4) == Some(&"i")
+                    {
+                        fields.get(1).copied()
+                    } else {
+                        None
+                    }
+                });
+
+                if let Some(filename) = incremental_filename {
+                    let aof_path = directory_path.join(filename);
+                    match std::fs::read(&aof_path) {
+                        Ok(contents) => match helper::parse_resp_commands(&contents) {
+                            Some(commands) => {
+                                for command in commands {
+                                    if command.first().is_some_and(|name| name.eq_ignore_ascii_case("SET")) {
+                                        let _ = set_get(command, &set_hash);
+                                    }
+                                }
+                            }
+                            None => eprintln!("Failed to parse AOF file {}", aof_path.display()),
+                        },
+                        Err(error) => eprintln!("Failed to read AOF file {}: {error}", aof_path.display()),
+                    }
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => eprintln!("Failed to read AOF manifest {}: {error}", manifest_path.display()),
+        }
     }
 
     let (replication_tx, _) = broadcast::channel::<Vec<u8>>(1024);
