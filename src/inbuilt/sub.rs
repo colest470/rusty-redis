@@ -1,13 +1,14 @@
-use crate::helper::{encode_resp_command};
+// use crate::helper::{encode_resp_command};
 
 pub fn subscribe(input_arg: Vec<String>) -> Option<String> {
-    let mut sub_arg = input_arg;
+    let channel = &input_arg[0];
+    let count = 1;
 
-    sub_arg[0] = sub_arg[0].to_lowercase();
+    let mut response = String::new();
+    response.push_str("*3\r\n");
+    response.push_str(&format!("$9\r\nsubscribe\r\n"));
+    response.push_str(&format!("${}\r\n{}\r\n", channel.len(), channel));
+    response.push_str(&format!(":{}\r\n", count));
 
-    sub_arg.push(String::from("1"));
-
-    // let final = encode_resp_command(sub_arg.as_slice());
-
-    Some(encode_resp_command(sub_arg.as_slice()))
+    Some(response)
 }
