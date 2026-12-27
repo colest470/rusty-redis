@@ -49,7 +49,6 @@ use inbuilt::watch::{mark_modified, mark_set_modified, KeyVersions};
 
 use crate::inbuilt::config;
 
-// One of these per client connection.
 pub struct ConnectionState {
     pub subscriptions: HashSet<String>,
 }
@@ -276,6 +275,21 @@ async fn main() {
                             .first()
                             .map(String::as_str)
                             .unwrap_or("");
+
+                        if !connection_state.subscriptions.is_empty()
+                            && !["SUBSCRIBE", "UNSUBSCRIBE", "PSUBSCRIBE", "PUNSUBSCRIBE", "PING", "QUIT", "RESET"]
+                                .iter()
+                                .any(|allowed| command.eq_ignore_ascii_case(allowed))
+                        {
+                            let response = format!(
+                                "-ERR Can't execute '{}' in subscribed mode\r\n",
+                                command.to_ascii_lowercase()
+                            );
+                            if stream.write_all(response.as_bytes()).await.is_err() {
+                                return;
+                            }
+                            continue;
+                        }
 
                         if !is_replica_connection
                             && matches!(command, "SET" | "DEL" | "INCR" | "DECR" | "EXPIRE" | "LPUSH" | "RPUSH")
@@ -682,6 +696,45 @@ async fn main() {
                                         let _ = stream.write_all(b"*-1\r\n").await;
                                     }
                                 }
+                            }
+                            "UNSUBSCRIBE" => {
+                                let channels: Vec<Option<String>> = if input_arg.len() > 1 {
+                                    input_arg[1..].iter().cloned().map(Some).collect()
+                                } else if connection_state.subscriptions.is_empty() {
+                                    vec![None]
+                                } else {
+                                    connection_state.subscriptions.iter().cloned().map(Some).collect()
+                                };
+
+                                let mut response = String::new();
+                                for channel in channels {
+                                    if let Some(channel) = channel {
+                                        connection_state.subscriptions.remove(&channel);
+                                        response.push_str(&format!(
+                                            "*3\r\n$11\r\nunsubscribe\r\n${}\r\n{}\r\n:{}\r\n",
+                                            channel.len(),
+                                            channel,
+                                            connection_state.subscriptions.len()
+                                        ));
+                                    } else {
+                                        response.push_str(&format!(
+                                            "*3\r\n$11\r\nunsubscribe\r\n$-1\r\n:{}\r\n",
+                                            connection_state.subscriptions.len()
+                                        ));
+                                    }
+                                }
+                                let _ = stream.write_all(response.as_bytes()).await;
+                            }
+                            "QUIT" => {
+                                let _ = stream.write_all(b"+OK\r\n").await;
+                                return;
+                            }
+                            "RESET" => {
+                                connection_state.subscriptions.clear();
+                                watched_keys.clear();
+                                is_multi = false;
+                                qued_commands.clear();
+                                let _ = stream.write_all(b"+RESET\r\n").await;
                             }
                             _ => {
                                 let response = format!("-ERR unknown command '{}'\r\n",command);
