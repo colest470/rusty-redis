@@ -407,7 +407,12 @@ async fn main() {
                                 let _ = stream.write_all(response.as_bytes()).await;
                             }
                             "PING" => {
-                                if stream.write_all(b"+PONG\r\n").await.is_err() {
+                                let response = if connection_state.subscriptions.is_empty() {
+                                    b"+PONG\r\n".as_slice()
+                                } else {
+                                    b"*2\r\n$4\r\npong\r\n$0\r\n\r\n".as_slice()
+                                };
+                                if stream.write_all(response).await.is_err() {
                                     return;
                                 }
                             }
