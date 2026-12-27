@@ -249,6 +249,7 @@ async fn main() {
     }
 
     let (replication_tx, _) = broadcast::channel::<Vec<u8>>(1024);
+    let (pubsub_tx, _) = broadcast::channel::<(String, String)>(1024);
     let replication_state = replica::wait::new_replication_state();
     let replication_offset = Arc::new(AtomicUsize::new(0));
 
@@ -266,7 +267,9 @@ async fn main() {
         let (stream, peer) = listener.accept().await.unwrap();
         let (mut read_stream, mut stream) = tokio::io::split(stream);
         let mut replication_rx = replication_tx.subscribe();
+        let mut pubsub_rx = pubsub_tx.subscribe();
         let replication_tx = replication_tx.clone();
+        let pubsub_tx = pubsub_tx.clone();
         let replication_state = Arc::clone(&replication_state);
         let replication_offset = Arc::clone(&replication_offset);
 
@@ -309,6 +312,24 @@ async fn main() {
                                 return;
                             }
                             Err(broadcast::error::RecvError::Lagged(_)) => {}
+                            Err(broadcast::error::RecvError::Closed) => return,
+                        }
+                        continue;
+                    }
+                    published = pubsub_rx.recv() => {
+                        match published {
+                            Ok((channel, message))
+                                if connection_state.subscriptions.contains(&channel) =>
+                            {
+                                let response = format!(
+                                    "*3\r\n$7\r\nmessage\r\n${}\r\n{}\r\n${}\r\n{}\r\n",
+                                    channel.len(), channel, message.len(), message
+                                );
+                                if stream.write_all(response.as_bytes()).await.is_err() {
+                                    return;
+                                }
+                            }
+                            Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
                             Err(broadcast::error::RecvError::Closed) => return,
                         }
                         continue;
@@ -481,6 +502,7 @@ async fn main() {
                                     .get(&input_arg[1])
                                     .copied()
                                     .unwrap_or(0);
+                                let _ = pubsub_tx.send((input_arg[1].clone(), input_arg[2].clone()));
                                 let response = format!(":{count}\r\n");
                                 let _ = stream.write_all(response.as_bytes()).await;
                             }
