@@ -29,6 +29,7 @@ mod inbuilt {
     pub mod config;
     pub mod rdb;
     pub mod keys;
+    pub mod sub;
 }
 
 mod replica {
@@ -658,7 +659,16 @@ async fn main() {
                                 watched_keys.clear();
                                 let _ = stream.write_all(b"+OK\r\n").await;
                             },
-
+                            "SUBSCRIBE" => {
+                                match inbuilt::sub::subscribe(input_arg) {
+                                    Some(s) => {
+                                        let _ = stream.write_all(s.as_bytes()).await;
+                                    },
+                                    None => {
+                                        let _ = stream.write_all(b"*-1\r\n").await;
+                                    }
+                                }
+                            }
                             _ => {
                                 let response = format!("-ERR unknown command '{}'\r\n",command);
 
