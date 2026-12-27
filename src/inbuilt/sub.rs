@@ -3,8 +3,7 @@ use crate::ConnectionState;
 pub fn subscribe(input_arg: Vec<String>, state: &mut ConnectionState) -> Option<String> {
     let channel = input_arg[1].clone();
 
-    state.subscriptions.insert(channel.clone());
-    let count = state.subscriptions.len();
+    let count = state.subscribe(channel.clone());
 
     let mut response = String::new();
     response.push_str("*3\r\n");

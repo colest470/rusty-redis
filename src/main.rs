@@ -51,13 +51,62 @@ use crate::inbuilt::config;
 
 pub struct ConnectionState {
     pub subscriptions: HashSet<String>,
+    subscriber_counts: Arc<Mutex<HashMap<String, usize>>>,
 }
 
 impl ConnectionState {
-    pub fn new() -> Self {
+    pub fn new(subscriber_counts: Arc<Mutex<HashMap<String, usize>>>) -> Self {
         ConnectionState {
             subscriptions: HashSet::new(),
+            subscriber_counts,
         }
+    }
+
+    pub fn subscribe(&mut self, channel: String) -> usize {
+        if self.subscriptions.insert(channel.clone()) {
+            let mut counts = self.subscriber_counts.lock().unwrap();
+            *counts.entry(channel).or_insert(0) += 1;
+        }
+        self.subscriptions.len()
+    }
+
+    pub fn unsubscribe(&mut self, channel: &str) -> usize {
+        if self.subscriptions.remove(channel) {
+            Self::decrement_count(&self.subscriber_counts, channel);
+        }
+        self.subscriptions.len()
+    }
+
+    pub fn clear_subscriptions(&mut self) {
+        let subscriptions = std::mem::take(&mut self.subscriptions);
+        let mut counts = self.subscriber_counts.lock().unwrap();
+        for channel in subscriptions {
+            if let Some(count) = counts.get_mut(&channel) {
+                *count -= 1;
+                if *count == 0 {
+                    counts.remove(&channel);
+                }
+            }
+        }
+    }
+
+    fn decrement_count(
+        subscriber_counts: &Arc<Mutex<HashMap<String, usize>>>,
+        channel: &str,
+    ) {
+        let mut counts = subscriber_counts.lock().unwrap();
+        if let Some(count) = counts.get_mut(channel) {
+            *count -= 1;
+            if *count == 0 {
+                counts.remove(channel);
+            }
+        }
+    }
+}
+
+impl Drop for ConnectionState {
+    fn drop(&mut self) {
+        self.clear_subscriptions();
     }
 }
 
@@ -149,6 +198,8 @@ async fn main() {
     let rpush_list: Arc<Mutex<HashMap<String, Vec<String>>>> = Arc::new(Mutex::new(HashMap::new()));
     let blpop: Arc<Mutex<HashMap<String, VecDeque<oneshot::Sender<String>>>>> = Arc::new(Mutex::new(HashMap::new()));
     let key_versions: KeyVersions = Arc::new(Mutex::new(HashMap::new()));
+    let subscriber_counts: Arc<Mutex<HashMap<String, usize>>> =
+        Arc::new(Mutex::new(HashMap::new()));
 
     let rdb_path = std::path::Path::new(&rdb_dir).join(&rdb_dbfilename);
     match inbuilt::rdb::load_strings(&rdb_path) {
@@ -224,6 +275,7 @@ async fn main() {
         let rpush_list = Arc::clone(&rpush_list);
         let blpop = Arc::clone(&blpop);
         let key_versions = Arc::clone(&key_versions);
+        let subscriber_counts = Arc::clone(&subscriber_counts);
         let rdb_dir = rdb_dir.clone();
         let rdb_dbfilename = rdb_dbfilename.clone();
         let appendfsync = appendfsync.clone();
@@ -232,7 +284,7 @@ async fn main() {
         let appenddirname = appenddirname.clone();
 
         tokio::spawn(async move {
-            let mut connection_state = ConnectionState::new();
+            let mut connection_state = ConnectionState::new(Arc::clone(&subscriber_counts));
             let mut is_multi = false;
             let mut is_replica_connection = false;
             let mut replica_registration = None;
@@ -415,6 +467,22 @@ async fn main() {
                                 if stream.write_all(response).await.is_err() {
                                     return;
                                 }
+                            }
+                            "PUBLISH" => {
+                                if input_arg.len() < 3 {
+                                    let _ = stream
+                                        .write_all(b"-ERR wrong number of arguments for 'publish' command\r\n")
+                                        .await;
+                                    continue;
+                                }
+                                let count = subscriber_counts
+                                    .lock()
+                                    .unwrap()
+                                    .get(&input_arg[1])
+                                    .copied()
+                                    .unwrap_or(0);
+                                let response = format!(":{count}\r\n");
+                                let _ = stream.write_all(response.as_bytes()).await;
                             }
                             "REPLCONF" => {
                                 if input_arg.get(1).is_some_and(|arg| arg.eq_ignore_ascii_case("ACK")) {
@@ -714,12 +782,12 @@ async fn main() {
                                 let mut response = String::new();
                                 for channel in channels {
                                     if let Some(channel) = channel {
-                                        connection_state.subscriptions.remove(&channel);
+                                        let count = connection_state.unsubscribe(&channel);
                                         response.push_str(&format!(
                                             "*3\r\n$11\r\nunsubscribe\r\n${}\r\n{}\r\n:{}\r\n",
                                             channel.len(),
                                             channel,
-                                            connection_state.subscriptions.len()
+                                            count
                                         ));
                                     } else {
                                         response.push_str(&format!(
@@ -735,7 +803,7 @@ async fn main() {
                                 return;
                             }
                             "RESET" => {
-                                connection_state.subscriptions.clear();
+                                connection_state.clear_subscriptions();
                                 watched_keys.clear();
                                 is_multi = false;
                                 qued_commands.clear();
