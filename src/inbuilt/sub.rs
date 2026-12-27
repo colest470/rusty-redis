@@ -1,8 +1,10 @@
-// use crate::helper::{encode_resp_command};
+use crate::ConnectionState;
 
-pub fn subscribe(input_arg: Vec<String>) -> Option<String> {
-    let channel = &input_arg[1];
-    let count = 1;
+pub fn subscribe(input_arg: Vec<String>, state: &mut ConnectionState) -> Option<String> {
+    let channel = input_arg[1].clone();
+
+    state.subscriptions.insert(channel.clone());
+    let count = state.subscriptions.len();
 
     let mut response = String::new();
     response.push_str("*3\r\n");

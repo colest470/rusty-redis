@@ -1,6 +1,6 @@
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
 use tokio::sync::{broadcast, oneshot};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -48,6 +48,19 @@ use inbuilt::{
 use inbuilt::watch::{mark_modified, mark_set_modified, KeyVersions};
 
 use crate::inbuilt::config;
+
+// One of these per client connection.
+pub struct ConnectionState {
+    pub subscriptions: HashSet<String>,
+}
+
+impl ConnectionState {
+    pub fn new() -> Self {
+        ConnectionState {
+            subscriptions: HashSet::new(),
+        }
+    }
+}
 
 #[tokio::main]
 async fn main() {
@@ -220,6 +233,7 @@ async fn main() {
         let appenddirname = appenddirname.clone();
 
         tokio::spawn(async move {
+            let mut connection_state = ConnectionState::new();
             let mut is_multi = false;
             let mut is_replica_connection = false;
             let mut replica_registration = None;
@@ -660,7 +674,7 @@ async fn main() {
                                 let _ = stream.write_all(b"+OK\r\n").await;
                             },
                             "SUBSCRIBE" => {
-                                match inbuilt::sub::subscribe(input_arg) {
+                                match inbuilt::sub::subscribe(input_arg, &mut connection_state) {
                                     Some(s) => {
                                         let _ = stream.write_all(s.as_bytes()).await;
                                     },
