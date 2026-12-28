@@ -836,10 +836,10 @@ async fn main() {
                             "ZADD" => {
                                 match inbuilt::zadd::zadd(input_arg, &zadd_list) {
                                     Some(s) => {
-
+                                        let _ = stream.write_all(s.as_bytes()).await;
                                     },
                                     None => {
-                                        
+                                        let _ = stream.write_all(b"*-1\r\n").await;
                                     }
                                 }
                             }
