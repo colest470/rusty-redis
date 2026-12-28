@@ -30,6 +30,7 @@ mod inbuilt {
     pub mod rdb;
     pub mod keys;
     pub mod sub;
+    pub mod zadd;
 }
 
 mod replica {
@@ -198,8 +199,8 @@ async fn main() {
     let rpush_list: Arc<Mutex<HashMap<String, Vec<String>>>> = Arc::new(Mutex::new(HashMap::new()));
     let blpop: Arc<Mutex<HashMap<String, VecDeque<oneshot::Sender<String>>>>> = Arc::new(Mutex::new(HashMap::new()));
     let key_versions: KeyVersions = Arc::new(Mutex::new(HashMap::new()));
-    let subscriber_counts: Arc<Mutex<HashMap<String, usize>>> =
-        Arc::new(Mutex::new(HashMap::new()));
+    let subscriber_counts: Arc<Mutex<HashMap<String, usize>>> = Arc::new(Mutex::new(HashMap::new()));
+    let zadd_list: Arc<Mutex<HashMap<String, Vec<Vec<String>>>>> = Arc::new(Mutex::new(HashMap::new()));
 
     let rdb_path = std::path::Path::new(&rdb_dir).join(&rdb_dbfilename);
     match inbuilt::rdb::load_strings(&rdb_path) {
@@ -277,6 +278,7 @@ async fn main() {
         let xadd_ids = Arc::clone(&xadd_ids);
         let rpush_list = Arc::clone(&rpush_list);
         let blpop = Arc::clone(&blpop);
+        let zadd_list = Arc::clone(&zadd_list);
         let key_versions = Arc::clone(&key_versions);
         let subscriber_counts = Arc::clone(&subscriber_counts);
         let rdb_dir = rdb_dir.clone();
@@ -830,6 +832,16 @@ async fn main() {
                                 is_multi = false;
                                 qued_commands.clear();
                                 let _ = stream.write_all(b"+RESET\r\n").await;
+                            }
+                            "ZADD" => {
+                                match inbuilt::zadd::zadd(input_arg, &zadd_list) {
+                                    Some(s) => {
+
+                                    },
+                                    None => {
+                                        
+                                    }
+                                }
                             }
                             _ => {
                                 let response = format!("-ERR unknown command '{}'\r\n",command);
