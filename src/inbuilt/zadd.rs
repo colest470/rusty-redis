@@ -1,14 +1,15 @@
 use std::sync::{Arc, Mutex};
 use std::collections::HashMap;
 
-pub fn zadd(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<Vec<String>>>>>) -> String {
+pub fn zadd(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<Vec<String>>>>>) -> Option<String> {
     let mut zadd_lock = zadd_list.lock().unwrap();
 
     let key = input_arg[1].clone();
 
     let rest = &input_arg[2..];
     if rest.len() < 2 || rest.len() % 2 != 0 {
-        return String::from("-ERR wrong number of arguments for 'zadd' command\r\n");
+        println!("-ERR wrong number of arguments for 'zadd' command\r\n");
+        return None;
     }
 
     let entries = zadd_lock.entry(key).or_insert_with(Vec::new);
@@ -20,7 +21,8 @@ pub fn zadd(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<Ve
         let member    = &pair[1];
 
         if score_str.parse::<f64>().is_err() {
-            return String::from("-ERR value is not a valid float\r\n");
+            eprint!("-ERR value is not a valid float\r\n");
+            return None
         }
 
         let existing = entries.iter_mut().find(|e| &e[0] == member);
@@ -45,5 +47,5 @@ pub fn zadd(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<Ve
         sa.partial_cmp(&sb).unwrap_or(std::cmp::Ordering::Equal)
     });
 
-    format!(":{}\r\n", added_or_changed)
+    Some(format!(":{}\r\n", added_or_changed))
 }
