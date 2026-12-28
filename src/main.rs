@@ -839,7 +839,7 @@ async fn main() {
                                         let _ = stream.write_all(s.as_bytes()).await;
                                     },
                                     None => {
-                                        let _ = stream.write_all(b"*-1\r\n").await;
+                                        let _ = stream.write_all(b"*:0\r\n").await;
                                     }
                                 }
                             }

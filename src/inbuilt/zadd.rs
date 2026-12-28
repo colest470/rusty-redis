@@ -14,6 +14,13 @@ pub fn zadd(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<Ve
 
     let entries = zadd_lock.entry(key).or_insert_with(Vec::new);
 
+    match zadd_lock.get(&input_arg[1]) {
+        Some(v) => {
+            println!("{:?}", v[0])
+        },
+        None => {}
+    }
+
     let mut added_or_changed: i64 = 0;
 
     for pair in rest.chunks(2) {
