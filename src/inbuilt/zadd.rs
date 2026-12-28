@@ -1,9 +1,7 @@
 use std::sync::{Arc, Mutex};
 use std::collections::HashMap;
 
-pub fn zadd(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<Vec<String>>>>>) -> Option<String>{
-    println!("{:?}", input_arg);
-
+pub fn zadd(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<Vec<String>>>>>) -> Option<String> {
     let mut zadd_lock = zadd_list.lock().unwrap();
 
     let mut name_vec = Vec::new();
