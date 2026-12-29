@@ -32,7 +32,7 @@ pub fn zrange(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<
             let mut final_vec: Vec<String> = Vec::new();
 
             if loop_range[1] > scored.len() -1 {
-                loop_range[1] = scored.len() - 1;
+                loop_range[1] = scored.len();
             }
 
             for index in loop_range[0]..loop_range[1] {
