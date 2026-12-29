@@ -39,7 +39,7 @@ pub fn zrank(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<V
                     Some(u) => {
                         u
                     },
-                    None => return Some("*0\r\n".to_string()),
+                    None => return Some("$-1\r\n".to_string()),
                 };
 
             Some(format!(":{}\r\n", rank))
