@@ -31,6 +31,7 @@ mod inbuilt {
     pub mod keys;
     pub mod sub;
     pub mod zadd;
+    pub mod zcard;
     pub mod zrank;
     pub mod zrange;
 }
@@ -837,6 +838,16 @@ async fn main() {
                             }
                             "ZADD" => {
                                 match inbuilt::zadd::zadd(input_arg, &zadd_list) {
+                                    Some(s) => {
+                                        let _ = stream.write_all(s.as_bytes()).await;
+                                    },
+                                    None => {
+                                        let _ = stream.write_all(b"*:0\r\n").await;
+                                    }
+                                }
+                            }
+                            "ZCARD" => {
+                                match inbuilt::zcard::zcard(input_arg, &zadd_list) {
                                     Some(s) => {
                                         let _ = stream.write_all(s.as_bytes()).await;
                                     },
