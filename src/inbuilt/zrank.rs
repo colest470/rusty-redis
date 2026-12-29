@@ -1,6 +1,8 @@
 use std::sync::{Arc, Mutex};
 use std::collections::HashMap;
 
+use crate::helper;
+
 pub fn zrank(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<Vec<String>>>>>) -> Option<String> {
     let args: Vec<&String> = if !input_arg.is_empty()
         && input_arg[0].eq_ignore_ascii_case("ZRANK")
@@ -27,30 +29,21 @@ pub fn zrank(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<V
         None => return Some("$-1\r\n".to_string()),
     };
 
-    let mut scored: Vec<(f64, &String)> = Vec::with_capacity(entries.len());
-    for entry in entries {
-        if entry.len() < 2 {
-            continue;
-        }
-        let m = &entry[0];
-        let score = match entry[1].parse::<f64>() {
-            Ok(s) => s,
-            Err(_) => continue,
-        };
-        scored.push((score, m));
+    match helper::compute_rank(entries) {
+        Some(scored) => {
+            let rank = scored
+                .iter()
+                .enumerate()
+                .find(|(_idx, (_score, m))| m.to_owned() == member)
+                .map(|(idx, _)| idx).unwrap();
+
+            Some(format!(":{}\r\n", rank))
+        },
+        None => Some("$-1\r\n".to_string()),
     }
 
-    scored.sort_by(|a, b| {
-        a.0.partial_cmp(&b.0)
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then_with(|| a.1.cmp(b.1))
-    });
-
-    for (idx, (_score, m)) in scored.iter().enumerate() {
-        if *m == member {
-            return Some(format!(":{}\r\n", idx));
-        }
-    }
-
-    Some("$-1\r\n".to_string())
+    // match helper::compute_rank(entries, member) {
+    //     Some(rank) => Some(format!(":{}\r\n", rank)),
+    //     None => Some("$-1\r\n".to_string()),
+    // }
 }

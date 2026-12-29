@@ -32,6 +32,7 @@ mod inbuilt {
     pub mod sub;
     pub mod zadd;
     pub mod zrank;
+    pub mod zrange;
 }
 
 mod replica {
@@ -846,6 +847,16 @@ async fn main() {
                             }
                             "ZRANK" => {
                                 match inbuilt::zrank::zrank(input_arg, &zadd_list) {
+                                    Some(s) => {
+                                        let _ = stream.write_all(s.as_bytes()).await;
+                                    },
+                                    None => {
+                                        let _ = stream.write_all(b"*:0\r\n").await;
+                                    }
+                                }
+                            }
+                            "ZRANGE" => {
+                                match inbuilt::zrange::zrange(input_arg, &zadd_list) {
                                     Some(s) => {
                                         let _ = stream.write_all(s.as_bytes()).await;
                                     },

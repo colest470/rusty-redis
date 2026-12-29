@@ -229,3 +229,33 @@ pub fn read_file(filepath: PathBuf) -> io::Result<String> {
 
     Ok(content)
 } 
+
+pub fn compute_rank<'a>(entries: &'a [Vec<String>]) -> Option<Vec<(f64, &'a str)>> {
+    let mut scored: Vec<(f64, &'a str)> = Vec::with_capacity(entries.len());
+
+    for entry in entries {
+        if entry.len() < 2 {
+            continue;
+        }
+        
+        let m = entry[0].as_str(); 
+        
+        let score = match entry[1].parse::<f64>() {
+            Ok(s) if !s.is_nan() => s,
+            _ => continue,
+        };
+        
+        scored.push((score, m));
+    }
+
+    if scored.is_empty() {
+        return None;
+    }
+
+    scored.sort_by(|a, b| {
+        a.0.total_cmp(&b.0)
+            .then_with(|| a.1.cmp(b.1))
+    });
+
+    Some(scored)
+}
