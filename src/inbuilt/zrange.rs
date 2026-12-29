@@ -1,7 +1,5 @@
 use std::sync::{Arc, Mutex};
 use std::collections::HashMap;
-use std::vec;
-
 use crate::helper;
 
 pub fn zrange(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<Vec<String>>>>>) -> Option<String> {
@@ -25,7 +23,7 @@ pub fn zrange(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<
         None => return Some("$-1\r\n".to_string()),
     };
 
-    let loop_range = [input_arg[2].parse::<usize>().unwrap(), input_arg[3].parse::<usize>().unwrap()];
+    let loop_range = [input_arg[2].parse::<usize>().unwrap(), input_arg[3].parse::<usize>().unwrap()+1];
     println!("{:?}", loop_range);
 
     match helper::compute_rank(entries) {
@@ -33,7 +31,7 @@ pub fn zrange(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<
             println!("{:?}", scored);
             let mut final_vec: Vec<String> = Vec::new();
 
-            for index in loop_range {
+            for index in loop_range[0]..loop_range[1] {
                 final_vec.push(scored[index].1.to_owned());
             }
 
