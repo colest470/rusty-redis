@@ -18,6 +18,7 @@ mod inbuilt {
     pub mod xadd;
     pub mod xrange;
     pub mod xread;
+    pub mod zscore;
     pub mod lrange;
     pub mod rpush;
     pub mod lpush;
@@ -873,6 +874,16 @@ async fn main() {
                                     },
                                     None => {
                                         let _ = stream.write_all(b"*:0\r\n").await;
+                                    }
+                                }
+                            }
+                            "ZSCORE" => {
+                                match inbuilt::zscore::zscore(input_arg, &zadd_list) {
+                                    Some(s) => {
+                                        let _ = stream.write_all(s.as_bytes()).await;
+                                    },
+                                    None => {
+                                        let _ = stream.write_all(b"$-1\r\n").await;
                                     }
                                 }
                             }
