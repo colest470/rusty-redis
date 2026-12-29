@@ -20,7 +20,7 @@ pub fn zrange(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<
 
     let entries = match map.get(key) {
         Some(v) => v,
-        None => return Some("$*0\r\n".to_string()),
+        None => return Some("*0\r\n".to_string()),
     };
 
     let mut loop_range = [input_arg[2].parse::<usize>().unwrap(), input_arg[3].parse::<usize>().unwrap()+1];
