@@ -31,15 +31,20 @@ pub fn zrank(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<V
 
     match helper::compute_rank(entries) {
         Some(scored) => {
-            let rank = scored
+            let rank = match scored
                 .iter()
                 .enumerate()
                 .find(|(_idx, (_score, m))| m.to_owned() == member)
-                .map(|(idx, _)| idx).unwrap();
+                .map(|(idx, _)| idx) {
+                    Some(u) => {
+                        u
+                    },
+                    None => return Some("*0\r\n".to_string()),
+                };
 
             Some(format!(":{}\r\n", rank))
         },
-        None => Some("$-1\r\n".to_string()),
+        None => Some("*0\r\n".to_string()),
     }
 
     // match helper::compute_rank(entries, member) {
