@@ -1,10 +1,7 @@
 use std::sync::{Arc, Mutex};
 use std::collections::HashMap;
 
-pub fn zadd(
-    input_arg: Vec<String>,
-    zadd_list: &Arc<Mutex<HashMap<String, Vec<Vec<String>>>>>,
-) -> Option<String> {
+pub fn zadd(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<Vec<String>>>>>) -> Option<String> {
     let mut zadd_lock = zadd_list.lock().unwrap();
 
     let key = input_arg[1].clone();
@@ -27,10 +24,8 @@ pub fn zadd(
         }
 
         if let Some(e) = entries.iter_mut().find(|e| &e[0] == member) {
-            // Existing member — update score, does NOT count as added
             e[1] = score_str.clone();
         } else {
-            // New member — counts toward reply
             entries.push(vec![member.clone(), score_str.clone()]);
             added += 1;
         }
