@@ -26,7 +26,7 @@ pub fn zrank(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<V
 
     let entries = match map.get(key) {
         Some(v) => v,
-        None => return Some("$-1\r\n".to_string()),
+        None => return Some("*0\r\n".to_string()),
     };
 
     match helper::compute_rank(entries) {
