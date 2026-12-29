@@ -35,6 +35,7 @@ mod inbuilt {
     pub mod zcard;
     pub mod zrank;
     pub mod zrange;
+    pub mod zrem;
 }
 
 mod replica {
@@ -884,6 +885,16 @@ async fn main() {
                                     },
                                     None => {
                                         let _ = stream.write_all(b"$-1\r\n").await;
+                                    }
+                                }
+                            }
+                            "ZREM" => {
+                                match inbuilt::zrem::zrem(input_arg, &zadd_list) {
+                                    Some(s) => {
+                                        let _ = stream.write_all(s.as_bytes()).await;
+                                    },
+                                    None => {
+                                        let _ = stream.write_all(b":0\r\n").await;
                                     }
                                 }
                             }
