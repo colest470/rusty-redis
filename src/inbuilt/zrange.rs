@@ -11,7 +11,19 @@ pub fn zrange(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<
         input_arg.iter().collect()
     };
 
+    if args.len() != 3 {
+        return Some("-ERR wrong number of arguments for 'zrange' command\r\n".to_string());
+    }
+
     let key = args[0];
+    let start = match args[1].parse::<i64>() {
+        Ok(index) => index,
+        Err(_) => return Some("-ERR value is not an integer or out of range\r\n".to_string()),
+    };
+    let stop = match args[2].parse::<i64>() {
+        Ok(index) => index,
+        Err(_) => return Some("-ERR value is not an integer or out of range\r\n".to_string()),
+    };
 
     let map = match zadd_list.lock() {
         Ok(m) => m,
@@ -23,24 +35,32 @@ pub fn zrange(input_arg: Vec<String>, zadd_list: &Arc<Mutex<HashMap<String, Vec<
         None => return Some("*0\r\n".to_string()),
     };
 
-    let mut loop_range = [input_arg[2].parse::<usize>().unwrap(), input_arg[3].parse::<usize>().unwrap()+1];
-    println!("{:?}", loop_range);
-
     match helper::compute_rank(entries) {
         Some(scored) => {
-            println!("{:?}", scored);
-            let mut final_vec: Vec<String> = Vec::new();
+            let len = scored.len() as i128;
+            let normalize_index = |index: i64| {
+                let index = i128::from(index);
+                if index < 0 {
+                    (len + index).max(0)
+                } else {
+                    index
+                }
+            };
 
-            if loop_range[1] > scored.len() -1 {
-                loop_range[1] = scored.len();
+            let start_index = normalize_index(start);
+            let stop_index = normalize_index(stop).min(len - 1);
+
+            if start_index >= len || start_index > stop_index {
+                return Some(helper::encode_resp_command(&[]));
             }
 
-            for index in loop_range[0]..loop_range[1] {
-                final_vec.push(scored[index].1.to_owned());
-            }
+            let final_vec: Vec<String> = scored[start_index as usize..=stop_index as usize]
+                .iter()
+                .map(|(_, member)| (*member).to_owned())
+                .collect();
 
-            return Some(helper::encode_resp_command(&final_vec))
+            Some(helper::encode_resp_command(&final_vec))
         },
-        None => return Some("$-1\r\n".to_string()),
+        None => Some(helper::encode_resp_command(&[])),
     }
 }
