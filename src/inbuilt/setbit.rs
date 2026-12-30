@@ -58,3 +58,15 @@ pub fn getbit(
         .and_then(|value| value.as_bytes().get(byte_index))
         .map_or(0, |byte| u8::from(byte & bit_mask != 0)))
 }
+
+pub fn strlen(
+    args: &[String],
+    set_hash: &Arc<Mutex<HashMap<String, String>>>,
+) -> Result<usize, &'static str> {
+    if args.len() != 2 {
+        return Err("ERR wrong number of arguments for 'strlen' command");
+    }
+
+    let values = set_hash.lock().unwrap();
+    Ok(values.get(&args[1]).map_or(0, String::len))
+}
