@@ -217,7 +217,7 @@ fn geoadd(args: &[String], sorted_sets: &SortedSets) -> String {
         let score = geo_score(*point).to_string();
         let command = vec!["ZADD".to_string(), key.clone(), score, member.clone()];
         let _ = zadd(command, sorted_sets);
-        current.insert(member.clone(), *point);
+        current.insert(member.clone(), decode_geo_score(geo_score(*point)));
         if increment {
             geo_members().lock().unwrap().insert(key.clone(), current);
             return bulk(&geo_score(*point).to_string());
