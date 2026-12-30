@@ -37,6 +37,7 @@ mod inbuilt {
     pub mod zrange;
     pub mod zrem;
     pub mod setbit;
+    pub mod geo;
 }
 
 mod replica {
@@ -114,6 +115,19 @@ impl ConnectionState {
 impl Drop for ConnectionState {
     fn drop(&mut self) {
         self.clear_subscriptions();
+    }
+}
+
+fn geo_write_destination(args: &[String]) -> Option<&str> {
+    let command = args.first()?.to_ascii_uppercase();
+    match command.as_str() {
+        "GEOADD" | "GEOSEARCHSTORE" => args.get(1).map(String::as_str),
+        "GEORADIUS" | "GEORADIUSBYMEMBER" => args
+            .iter()
+            .position(|arg| arg.eq_ignore_ascii_case("STORE") || arg.eq_ignore_ascii_case("STOREDIST"))
+            .and_then(|index| args.get(index + 1))
+            .map(String::as_str),
+        _ => None,
     }
 }
 
@@ -245,6 +259,10 @@ async fn main() {
                                         let _ = inbuilt::setbit::setbit(&command, &set_hash);
                                     } else if command.first().is_some_and(|name| name.eq_ignore_ascii_case("BITOP")) {
                                         let _ = inbuilt::setbit::bitop(&command, &set_hash);
+                                    } else if command.first().is_some_and(|name| {
+                                        matches!(name.to_ascii_uppercase().as_str(), "GEOADD" | "GEOSEARCHSTORE" | "GEORADIUS" | "GEORADIUSBYMEMBER")
+                                    }) {
+                                        let _ = inbuilt::geo::execute(&command, &zadd_list);
                                     }
                                 }
                             }
@@ -267,10 +285,11 @@ async fn main() {
     if let Some(mut master_stream) = _master_stream {
         let set_hash = Arc::clone(&set_hash);
         let rpush_list = Arc::clone(&rpush_list);
+        let zadd_list = Arc::clone(&zadd_list);
         let key_versions = Arc::clone(&key_versions);
 
         tokio::spawn(async move {
-            replica::repl::replicate(&mut master_stream, &set_hash, &rpush_list, &key_versions).await;
+            replica::repl::replicate(&mut master_stream, &set_hash, &rpush_list, &zadd_list, &key_versions).await;
         });
     }
 
@@ -377,14 +396,19 @@ async fn main() {
                         }
 
                         if !is_replica_connection
-                            && matches!(command, "SET" | "SETBIT" | "BITOP" | "DEL" | "INCR" | "DECR" | "EXPIRE" | "LPUSH" | "RPUSH")
+                            && (matches!(command, "SET" | "SETBIT" | "BITOP" | "DEL" | "INCR" | "DECR" | "EXPIRE" | "LPUSH" | "RPUSH")
+                                || geo_write_destination(&input_arg).is_some())
                         {
                             let encoded = helper::encode_resp_command(&input_arg);
                             replication_offset.fetch_add(encoded.len(), Ordering::SeqCst);
                             let _ = replication_tx.send(encoded.into_bytes());
                         }
 
-                        if appendonly_bool && appendfsync == "always" && matches!(command, "SET" | "SETBIT" | "BITOP") {
+                        if appendonly_bool
+                            && appendfsync == "always"
+                            && (matches!(command, "SET" | "SETBIT" | "BITOP")
+                                || geo_write_destination(&input_arg).is_some())
+                        {
                             let directory_path = PathBuf::from(&rdb_dir).join(&appenddirname);
 
                             let manifest_filename = format!("{}.manifest", appendfilename);
@@ -921,6 +945,22 @@ async fn main() {
                                     },
                                     None => {
                                         let _ = stream.write_all(b"*:0\r\n").await;
+                                    }
+                                }
+                            }
+                            "GEOADD" | "GEODIST" | "GEOHASH" | "GEOPOS" | "GEOSEARCH"
+                            | "GEOSEARCH_RO" | "GEOSEARCHSTORE" | "GEORADIUS" | "GEORADIUS_RO"
+                            | "GEORADIUSBYMEMBER" | "GEORADIUSBYMEMBER_RO" => {
+                                match inbuilt::geo::execute(&input_arg, &zadd_list) {
+                                    Ok(response) => {
+                                        if let Some(destination) = geo_write_destination(&input_arg) {
+                                            mark_modified(destination, &key_versions);
+                                        }
+                                        let _ = stream.write_all(response.as_bytes()).await;
+                                    }
+                                    Err(error) => {
+                                        let response = format!("-{error}\r\n");
+                                        let _ = stream.write_all(response.as_bytes()).await;
                                     }
                                 }
                             }

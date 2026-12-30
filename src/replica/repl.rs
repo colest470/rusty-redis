@@ -6,6 +6,7 @@ use tokio::net::TcpStream;
 use crate::helper;
 
 use crate::inbuilt::{
+    geo::execute as execute_geo,
     increment::increment,
     lpush::lpush,
     rpush::rpush,
@@ -18,6 +19,7 @@ pub async fn replicate(
     master_stream: &mut BufReader<TcpStream>,
     set_hash: &Arc<Mutex<HashMap<String, String>>>,
     rpush_list: &Arc<Mutex<HashMap<String, Vec<String>>>>,
+    zadd_list: &Arc<Mutex<HashMap<String, Vec<Vec<String>>>>>,
     key_versions: &KeyVersions,
 ) {
     let mut offset = 0usize;
@@ -64,6 +66,20 @@ pub async fn replicate(
             "BITOP" => {
                 if bitop(&command, set_hash).is_ok() {
                     if let Some(destination) = command.get(2) {
+                        mark_modified(destination, key_versions);
+                    }
+                }
+            }
+            "GEOADD" | "GEOSEARCHSTORE" | "GEORADIUS" | "GEORADIUSBYMEMBER" => {
+                if execute_geo(&command, zadd_list).is_ok() {
+                    let destination = match command_name.as_str() {
+                        "GEOADD" | "GEOSEARCHSTORE" => command.get(1),
+                        _ => command
+                            .iter()
+                            .position(|arg| arg.eq_ignore_ascii_case("STORE") || arg.eq_ignore_ascii_case("STOREDIST"))
+                            .and_then(|index| command.get(index + 1)),
+                    };
+                    if let Some(destination) = destination {
                         mark_modified(destination, key_versions);
                     }
                 }
