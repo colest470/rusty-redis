@@ -131,3 +131,39 @@ pub fn bitcount(
 
     Ok(bytes.iter().map(|byte| byte.count_ones()).sum())
 }
+
+pub fn bitop_and(
+    args: &[String],
+    set_hash: &Arc<Mutex<HashMap<String, String>>>,
+) -> Result<usize, &'static str> {
+    if args.len() < 4 || !args[1].eq_ignore_ascii_case("AND") {
+        return Err("ERR syntax error");
+    }
+
+    let destination = &args[2];
+    let sources: Vec<Vec<u8>> = args[3..]
+        .iter()
+        .map(|key| bytes_for_key(key, set_hash).unwrap_or_default())
+        .collect();
+    let result_len = sources.iter().map(Vec::len).max().unwrap_or(0);
+    let mut result = vec![0u8; result_len];
+
+    for (index, output_byte) in result.iter_mut().enumerate() {
+        *output_byte = sources
+            .iter()
+            .map(|source| source.get(index).copied().unwrap_or(0))
+            .fold(0xff, |acc, byte| acc & byte);
+    }
+
+    let string_value = String::from_utf8_lossy(&result).into_owned();
+    set_hash
+        .lock()
+        .unwrap()
+        .insert(destination.clone(), string_value);
+    bitmap_data()
+        .lock()
+        .unwrap()
+        .insert(destination.clone(), result);
+
+    Ok(result_len)
+}

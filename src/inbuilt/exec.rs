@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use super::increment::increment;
-use super::setbit::{bitcount, getbit, setbit, strlen};
+use super::setbit::{bitcount, bitop_and, getbit, setbit, strlen};
 use super::set_get::set_get;
 use super::watch::{mark_modified, mark_set_modified, KeyVersions};
 
@@ -80,6 +80,16 @@ pub fn exec(qued_commands: &mut Vec<String>, set_hash: &Arc<Mutex<HashMap<String
 
             Some("BITCOUNT") => match bitcount(&args, set_hash) {
                 Ok(count) => out.push_str(&format!(":{count}\r\n")),
+                Err(error) => out.push_str(&format!("-{error}\r\n")),
+            },
+
+            Some("BITOP") => match bitop_and(&args, set_hash) {
+                Ok(length) => {
+                    if let Some(destination) = args.get(2) {
+                        mark_modified(destination, key_versions);
+                    }
+                    out.push_str(&format!(":{length}\r\n"));
+                }
                 Err(error) => out.push_str(&format!("-{error}\r\n")),
             },
 

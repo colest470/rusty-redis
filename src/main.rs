@@ -243,6 +243,8 @@ async fn main() {
                                         let _ = set_get(command, &set_hash);
                                     } else if command.first().is_some_and(|name| name.eq_ignore_ascii_case("SETBIT")) {
                                         let _ = inbuilt::setbit::setbit(&command, &set_hash);
+                                    } else if command.first().is_some_and(|name| name.eq_ignore_ascii_case("BITOP")) {
+                                        let _ = inbuilt::setbit::bitop_and(&command, &set_hash);
                                     }
                                 }
                             }
@@ -375,14 +377,14 @@ async fn main() {
                         }
 
                         if !is_replica_connection
-                            && matches!(command, "SET" | "SETBIT" | "DEL" | "INCR" | "DECR" | "EXPIRE" | "LPUSH" | "RPUSH")
+                            && matches!(command, "SET" | "SETBIT" | "BITOP" | "DEL" | "INCR" | "DECR" | "EXPIRE" | "LPUSH" | "RPUSH")
                         {
                             let encoded = helper::encode_resp_command(&input_arg);
                             replication_offset.fetch_add(encoded.len(), Ordering::SeqCst);
                             let _ = replication_tx.send(encoded.into_bytes());
                         }
 
-                        if appendonly_bool && appendfsync == "always" && matches!(command, "SET" | "SETBIT") {
+                        if appendonly_bool && appendfsync == "always" && matches!(command, "SET" | "SETBIT" | "BITOP") {
                             let directory_path = PathBuf::from(&rdb_dir).join(&appenddirname);
 
                             let manifest_filename = format!("{}.manifest", appendfilename);
@@ -647,6 +649,22 @@ async fn main() {
                                 match inbuilt::setbit::bitcount(&input_arg, &set_hash) {
                                     Ok(count) => {
                                         let response = format!(":{count}\r\n");
+                                        let _ = stream.write_all(response.as_bytes()).await;
+                                    }
+                                    Err(error) => {
+                                        let response = format!("-{error}\r\n");
+                                        let _ = stream.write_all(response.as_bytes()).await;
+                                    }
+                                }
+                            }
+
+                            "BITOP" => {
+                                match inbuilt::setbit::bitop_and(&input_arg, &set_hash) {
+                                    Ok(length) => {
+                                        if let Some(destination) = input_arg.get(2) {
+                                            mark_modified(destination, &key_versions);
+                                        }
+                                        let response = format!(":{length}\r\n");
                                         let _ = stream.write_all(response.as_bytes()).await;
                                     }
                                     Err(error) => {
