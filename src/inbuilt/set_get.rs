@@ -52,6 +52,7 @@ pub fn set_get(set_args: Vec<String>, set_hash: &Arc<Mutex<HashMap<String, Strin
                 let mut guard = set_hash.lock().unwrap();
                 for (k, v, _) in &assignments {
                     guard.insert(k.clone(), v.clone());
+                    crate::inbuilt::setbit::clear_bitmap(k);
                 }
             }
 

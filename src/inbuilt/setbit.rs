@@ -1,5 +1,25 @@
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
+
+static BITMAP_DATA: OnceLock<Mutex<HashMap<String, Vec<u8>>>> = OnceLock::new();
+
+fn bitmap_data() -> &'static Mutex<HashMap<String, Vec<u8>>> {
+    BITMAP_DATA.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub fn clear_bitmap(key: &str) {
+    bitmap_data().lock().unwrap().remove(key);
+}
+
+fn bytes_for_key(
+    key: &str,
+    set_hash: &Arc<Mutex<HashMap<String, String>>>,
+) -> Option<Vec<u8>> {
+    if let Some(bytes) = bitmap_data().lock().unwrap().get(key).cloned() {
+        return Some(bytes);
+    }
+    set_hash.lock().unwrap().get(key).map(|value| value.as_bytes().to_vec())
+}
 
 pub fn setbit(
     args: &[String],
@@ -22,7 +42,11 @@ pub fn setbit(
     let bit_mask = 1 << (7 - offset % 8);
     let mut values = set_hash.lock().unwrap();
     let stored_value = values.entry(args[1].clone()).or_default();
-    let mut bytes = stored_value.as_bytes().to_vec();
+    let mut bitmaps = bitmap_data().lock().unwrap();
+    let mut bytes = bitmaps
+        .entry(args[1].clone())
+        .or_insert_with(|| stored_value.as_bytes().to_vec())
+        .clone();
     if bytes.len() <= byte_index {
         bytes.resize(byte_index + 1, 0);
     }
@@ -33,6 +57,7 @@ pub fn setbit(
     } else {
         bytes[byte_index] &= !bit_mask;
     }
+    bitmaps.insert(args[1].clone(), bytes.clone());
     *stored_value = String::from_utf8_lossy(&bytes).into_owned();
 
     Ok(original)
@@ -51,11 +76,11 @@ pub fn getbit(
         .map_err(|_| "ERR bit offset is not an integer or out of range")? as usize;
     let byte_index = offset / 8;
     let bit_mask = 1 << (7 - offset % 8);
-    let values = set_hash.lock().unwrap();
+    let bytes = bytes_for_key(&args[1], set_hash);
 
-    Ok(values
-        .get(&args[1])
-        .and_then(|value| value.as_bytes().get(byte_index))
+    Ok(bytes
+        .as_deref()
+        .and_then(|value| value.get(byte_index))
         .map_or(0, |byte| u8::from(byte & bit_mask != 0)))
 }
 
@@ -67,8 +92,7 @@ pub fn strlen(
         return Err("ERR wrong number of arguments for 'strlen' command");
     }
 
-    let values = set_hash.lock().unwrap();
-    Ok(values.get(&args[1]).map_or(0, String::len))
+    Ok(bytes_for_key(&args[1], set_hash).map_or(0, |bytes| bytes.len()))
 }
 
 pub fn bitcount(
@@ -91,11 +115,10 @@ pub fn bitcount(
         None
     };
 
-    let values = set_hash.lock().unwrap();
-    let Some(value) = values.get(&args[1]) else {
+    let Some(value) = bytes_for_key(&args[1], set_hash) else {
         return Ok(0);
     };
-    let bytes = value.as_bytes();
+    let bytes = value.as_slice();
 
     let bytes = if let Some((start, end)) = range {
         if start > end || start >= bytes.len() {
