@@ -88,6 +88,34 @@ fn geo_score(point: Point) -> u64 {
     score
 }
 
+fn decode_geo_score(score: u64) -> Point {
+    let mut longitude_range = (-180.0, 180.0);
+    let mut latitude_range = (-85.05112878, 85.05112878);
+
+    for bit in (0..52).rev() {
+        if bit % 2 == 1 {
+            let midpoint = (longitude_range.0 + longitude_range.1) / 2.0;
+            if score & (1u64 << bit) != 0 {
+                longitude_range.0 = midpoint;
+            } else {
+                longitude_range.1 = midpoint;
+            }
+        } else {
+            let midpoint = (latitude_range.0 + latitude_range.1) / 2.0;
+            if score & (1u64 << bit) != 0 {
+                latitude_range.0 = midpoint;
+            } else {
+                latitude_range.1 = midpoint;
+            }
+        }
+    }
+
+    Point {
+        longitude: (longitude_range.0 + longitude_range.1) / 2.0,
+        latitude: (latitude_range.0 + latitude_range.1) / 2.0,
+    }
+}
+
 fn geo_hash(point: Point) -> String {
     const ALPHABET: &[u8; 32] = b"0123456789bcdefghjkmnpqrstuvwxyz";
     let score = geo_score(point);
@@ -434,13 +462,27 @@ fn geodist(args: &[String]) -> String {
     }
 }
 
-fn geopos(args: &[String]) -> String {
+fn geopos(args: &[String], sorted_sets: &SortedSets) -> String {
     if args.len() < 3 {
         return invalid_args("geopos");
     }
     let mut response = format!("*{}\r\n", args.len() - 2);
     for member in &args[2..] {
-        if let Some(point) = get_point(&args[1], member) {
+        let point = get_point(&args[1], member).or_else(|| {
+            let sorted_sets = sorted_sets.lock().unwrap();
+            let score = sorted_sets
+                .get(&args[1])?
+                .iter()
+                .find(|entry| entry.first().is_some_and(|name| name == member))?
+                .get(1)?
+                .parse::<f64>()
+                .ok()?;
+            if !score.is_finite() || !(0.0..=(1u64 << 52) as f64).contains(&score) {
+                return None;
+            }
+            Some(decode_geo_score(score as u64))
+        });
+        if let Some(point) = point {
             response.push_str(&format!("*2\r\n{}{}", bulk(&point.longitude.to_string()), bulk(&point.latitude.to_string())));
         } else {
             response.push_str("*-1\r\n");
@@ -470,7 +512,7 @@ pub fn execute(args: &[String], sorted_sets: &SortedSets) -> Result<String, Stri
         "GEOADD" => geoadd(args, sorted_sets),
         "GEODIST" => geodist(args),
         "GEOHASH" => geohash(args),
-        "GEOPOS" => geopos(args),
+        "GEOPOS" => geopos(args, sorted_sets),
         "GEOSEARCH" | "GEOSEARCH_RO" | "GEOSEARCHSTORE" | "GEORADIUS" | "GEORADIUS_RO"
         | "GEORADIUSBYMEMBER" | "GEORADIUSBYMEMBER_RO" => {
             let (key, options) = parse_search(args, sorted_sets)?;
