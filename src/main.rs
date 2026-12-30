@@ -643,6 +643,19 @@ async fn main() {
                                 }
                             }
 
+                            "BITCOUNT" => {
+                                match inbuilt::setbit::bitcount(&input_arg, &set_hash) {
+                                    Ok(count) => {
+                                        let response = format!(":{count}\r\n");
+                                        let _ = stream.write_all(response.as_bytes()).await;
+                                    }
+                                    Err(error) => {
+                                        let response = format!("-{error}\r\n");
+                                        let _ = stream.write_all(response.as_bytes()).await;
+                                    }
+                                }
+                            }
+
                             "INCR" => {
                                 match increment(
                                     input_arg.clone(),

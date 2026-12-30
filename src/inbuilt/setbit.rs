@@ -70,3 +70,41 @@ pub fn strlen(
     let values = set_hash.lock().unwrap();
     Ok(values.get(&args[1]).map_or(0, String::len))
 }
+
+pub fn bitcount(
+    args: &[String],
+    set_hash: &Arc<Mutex<HashMap<String, String>>>,
+) -> Result<u32, &'static str> {
+    if args.len() != 2 && args.len() != 4 {
+        return Err("ERR wrong number of arguments for 'bitcount' command");
+    }
+
+    let range = if args.len() == 4 {
+        let start = args[2]
+            .parse::<usize>()
+            .map_err(|_| "ERR value is not an integer or out of range")?;
+        let end = args[3]
+            .parse::<usize>()
+            .map_err(|_| "ERR value is not an integer or out of range")?;
+        Some((start, end))
+    } else {
+        None
+    };
+
+    let values = set_hash.lock().unwrap();
+    let Some(value) = values.get(&args[1]) else {
+        return Ok(0);
+    };
+    let bytes = value.as_bytes();
+
+    let bytes = if let Some((start, end)) = range {
+        if start > end || start >= bytes.len() {
+            return Ok(0);
+        }
+        &bytes[start..=end.min(bytes.len() - 1)]
+    } else {
+        bytes
+    };
+
+    Ok(bytes.iter().map(|byte| byte.count_ones()).sum())
+}
