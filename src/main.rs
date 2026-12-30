@@ -36,6 +36,7 @@ mod inbuilt {
     pub mod zrank;
     pub mod zrange;
     pub mod zrem;
+    pub mod setbit;
 }
 
 mod replica {
@@ -240,6 +241,8 @@ async fn main() {
                                 for command in commands {
                                     if command.first().is_some_and(|name| name.eq_ignore_ascii_case("SET")) {
                                         let _ = set_get(command, &set_hash);
+                                    } else if command.first().is_some_and(|name| name.eq_ignore_ascii_case("SETBIT")) {
+                                        let _ = inbuilt::setbit::setbit(&command, &set_hash);
                                     }
                                 }
                             }
@@ -372,14 +375,14 @@ async fn main() {
                         }
 
                         if !is_replica_connection
-                            && matches!(command, "SET" | "DEL" | "INCR" | "DECR" | "EXPIRE" | "LPUSH" | "RPUSH")
+                            && matches!(command, "SET" | "SETBIT" | "DEL" | "INCR" | "DECR" | "EXPIRE" | "LPUSH" | "RPUSH")
                         {
                             let encoded = helper::encode_resp_command(&input_arg);
                             replication_offset.fetch_add(encoded.len(), Ordering::SeqCst);
                             let _ = replication_tx.send(encoded.into_bytes());
                         }
 
-                        if appendonly_bool && appendfsync == "always" && command == "SET" {
+                        if appendonly_bool && appendfsync == "always" && matches!(command, "SET" | "SETBIT") {
                             let directory_path = PathBuf::from(&rdb_dir).join(&appenddirname);
 
                             let manifest_filename = format!("{}.manifest", appendfilename);
@@ -594,6 +597,22 @@ async fn main() {
 
                                     None => {
                                         let _ = stream.write_all(b"$-1\r\n").await;
+                                    }
+                                }
+                            }
+
+                            "SETBIT" => {
+                                match inbuilt::setbit::setbit(&input_arg, &set_hash) {
+                                    Ok(original_bit) => {
+                                        if let Some(key) = input_arg.get(1) {
+                                            mark_modified(key, &key_versions);
+                                        }
+                                        let response = format!(":{original_bit}\r\n");
+                                        let _ = stream.write_all(response.as_bytes()).await;
+                                    }
+                                    Err(error) => {
+                                        let response = format!("-{error}\r\n");
+                                        let _ = stream.write_all(response.as_bytes()).await;
                                     }
                                 }
                             }

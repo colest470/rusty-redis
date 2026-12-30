@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use super::increment::increment;
+use super::setbit::setbit;
 use super::set_get::set_get;
 use super::watch::{mark_modified, mark_set_modified, KeyVersions};
 
@@ -56,6 +57,16 @@ pub fn exec(qued_commands: &mut Vec<String>, set_hash: &Arc<Mutex<HashMap<String
                     None => out.push_str("-ERR value is not an integer or out of range\r\n"),
                 }
             }
+
+            Some("SETBIT") => match setbit(&args, set_hash) {
+                Ok(original_bit) => {
+                    if let Some(key) = args.get(1) {
+                        mark_modified(key, key_versions);
+                    }
+                    out.push_str(&format!(":{original_bit}\r\n"));
+                }
+                Err(error) => out.push_str(&format!("-{error}\r\n")),
+            },
 
             _ => out.push_str("-ERR unknown command\r\n"),
         }

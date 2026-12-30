@@ -1,0 +1,39 @@
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+pub fn setbit(
+    args: &[String],
+    set_hash: &Arc<Mutex<HashMap<String, String>>>,
+) -> Result<u8, &'static str> {
+    if args.len() != 4 {
+        return Err("ERR wrong number of arguments for 'setbit' command");
+    }
+
+    let offset = args[2]
+        .parse::<u32>()
+        .map_err(|_| "ERR bit offset is not an integer or out of range")? as usize;
+    let value = args[3]
+        .parse::<u8>()
+        .ok()
+        .filter(|value| *value <= 1)
+        .ok_or("ERR bit is not an integer or out of range")?;
+
+    let byte_index = offset / 8;
+    let bit_mask = 1 << (7 - offset % 8);
+    let mut values = set_hash.lock().unwrap();
+    let stored_value = values.entry(args[1].clone()).or_default();
+    let mut bytes = stored_value.as_bytes().to_vec();
+    if bytes.len() <= byte_index {
+        bytes.resize(byte_index + 1, 0);
+    }
+
+    let original = u8::from(bytes[byte_index] & bit_mask != 0);
+    if value == 1 {
+        bytes[byte_index] |= bit_mask;
+    } else {
+        bytes[byte_index] &= !bit_mask;
+    }
+    *stored_value = String::from_utf8_lossy(&bytes).into_owned();
+
+    Ok(original)
+}
