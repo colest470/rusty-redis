@@ -132,13 +132,20 @@ pub fn bitcount(
     Ok(bytes.iter().map(|byte| byte.count_ones()).sum())
 }
 
-pub fn bitop_and(
+pub fn bitop(
     args: &[String],
     set_hash: &Arc<Mutex<HashMap<String, String>>>,
 ) -> Result<usize, &'static str> {
-    if args.len() < 4 || !args[1].eq_ignore_ascii_case("AND") {
+    if args.len() < 4 {
         return Err("ERR syntax error");
     }
+    let is_and = if args[1].eq_ignore_ascii_case("AND") {
+        true
+    } else if args[1].eq_ignore_ascii_case("OR") {
+        false
+    } else {
+        return Err("ERR syntax error");
+    };
 
     let destination = &args[2];
     let sources: Vec<Vec<u8>> = args[3..]
@@ -149,10 +156,17 @@ pub fn bitop_and(
     let mut result = vec![0u8; result_len];
 
     for (index, output_byte) in result.iter_mut().enumerate() {
-        *output_byte = sources
-            .iter()
-            .map(|source| source.get(index).copied().unwrap_or(0))
-            .fold(0xff, |acc, byte| acc & byte);
+        *output_byte = if is_and {
+            sources
+                .iter()
+                .map(|source| source.get(index).copied().unwrap_or(0))
+                .fold(0xff, |acc, byte| acc & byte)
+        } else {
+            sources
+                .iter()
+                .map(|source| source.get(index).copied().unwrap_or(0))
+                .fold(0, |acc, byte| acc | byte)
+        };
     }
 
     let string_value = String::from_utf8_lossy(&result).into_owned();

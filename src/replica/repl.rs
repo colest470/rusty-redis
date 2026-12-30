@@ -9,7 +9,7 @@ use crate::inbuilt::{
     increment::increment,
     lpush::lpush,
     rpush::rpush,
-    setbit::bitop_and,
+    setbit::bitop,
     set_get::set_get,
     watch::{mark_modified, mark_set_modified, KeyVersions},
 };
@@ -62,7 +62,7 @@ pub async fn replicate(
                 }
             }
             "BITOP" => {
-                if bitop_and(&command, set_hash).is_ok() {
+                if bitop(&command, set_hash).is_ok() {
                     if let Some(destination) = command.get(2) {
                         mark_modified(destination, key_versions);
                     }

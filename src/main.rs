@@ -244,7 +244,7 @@ async fn main() {
                                     } else if command.first().is_some_and(|name| name.eq_ignore_ascii_case("SETBIT")) {
                                         let _ = inbuilt::setbit::setbit(&command, &set_hash);
                                     } else if command.first().is_some_and(|name| name.eq_ignore_ascii_case("BITOP")) {
-                                        let _ = inbuilt::setbit::bitop_and(&command, &set_hash);
+                                        let _ = inbuilt::setbit::bitop(&command, &set_hash);
                                     }
                                 }
                             }
@@ -659,7 +659,7 @@ async fn main() {
                             }
 
                             "BITOP" => {
-                                match inbuilt::setbit::bitop_and(&input_arg, &set_hash) {
+                                match inbuilt::setbit::bitop(&input_arg, &set_hash) {
                                     Ok(length) => {
                                         if let Some(destination) = input_arg.get(2) {
                                             mark_modified(destination, &key_versions);
