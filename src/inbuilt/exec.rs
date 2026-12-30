@@ -2,11 +2,18 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use super::increment::increment;
+use super::geo::{execute as execute_geo, SortedSets};
 use super::setbit::{bitcount, bitop, getbit, setbit, strlen};
 use super::set_get::set_get;
 use super::watch::{mark_modified, mark_set_modified, KeyVersions};
 
-pub fn exec(qued_commands: &mut Vec<String>, set_hash: &Arc<Mutex<HashMap<String, String>>>, watched_keys: &HashMap<String, u64>, key_versions: &KeyVersions) -> String {
+pub fn exec(
+    qued_commands: &mut Vec<String>,
+    set_hash: &Arc<Mutex<HashMap<String, String>>>,
+    zadd_list: &SortedSets,
+    watched_keys: &HashMap<String, u64>,
+    key_versions: &KeyVersions,
+) -> String {
     let mut out = format!("*{}\r\n", qued_commands.len());
     let versions = key_versions.lock().unwrap();
     let watch_conflict = watched_keys
@@ -89,6 +96,27 @@ pub fn exec(qued_commands: &mut Vec<String>, set_hash: &Arc<Mutex<HashMap<String
                         mark_modified(destination, key_versions);
                     }
                     out.push_str(&format!(":{length}\r\n"));
+                }
+                Err(error) => out.push_str(&format!("-{error}\r\n")),
+            },
+
+            Some("GEOADD") | Some("GEODIST") | Some("GEOHASH") | Some("GEOPOS")
+            | Some("GEOSEARCH") | Some("GEOSEARCH_RO") | Some("GEOSEARCHSTORE")
+            | Some("GEORADIUS") | Some("GEORADIUS_RO") | Some("GEORADIUSBYMEMBER")
+            | Some("GEORADIUSBYMEMBER_RO") => match execute_geo(&args, zadd_list) {
+                Ok(response) => {
+                    let destination = match args.first().map(String::as_str) {
+                        Some("GEOADD" | "GEOSEARCHSTORE") => args.get(1),
+                        Some("GEORADIUS" | "GEORADIUSBYMEMBER") => args
+                            .iter()
+                            .position(|arg| arg.eq_ignore_ascii_case("STORE") || arg.eq_ignore_ascii_case("STOREDIST"))
+                            .and_then(|index| args.get(index + 1)),
+                        _ => None,
+                    };
+                    if let Some(key) = destination {
+                        mark_modified(key, key_versions);
+                    }
+                    out.push_str(&response);
                 }
                 Err(error) => out.push_str(&format!("-{error}\r\n")),
             },

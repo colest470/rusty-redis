@@ -140,16 +140,22 @@ fn geoadd(args: &[String], sorted_sets: &SortedSets) -> String {
     let mut nx = false;
     let mut xx = false;
     let mut changed_only = false;
+    let mut increment = false;
     while index < args.len() {
         match args[index].to_ascii_uppercase().as_str() {
             "NX" => nx = true,
             "XX" => xx = true,
             "CH" => changed_only = true,
+            "INCR" => increment = true,
             _ => break,
         }
         index += 1;
     }
-    if nx && xx || (args.len() - index) < 3 || (args.len() - index) % 3 != 0 {
+    if nx && xx
+        || (args.len() - index) < 3
+        || (args.len() - index) % 3 != 0
+        || (increment && args.len() - index != 3)
+    {
         return invalid_args("geoadd");
     }
 
@@ -168,6 +174,9 @@ fn geoadd(args: &[String], sorted_sets: &SortedSets) -> String {
     for (point, member) in &updates {
         let exists = current.contains_key(member);
         if (nx && exists) || (xx && !exists) {
+            if increment {
+                return "$-1\r\n".to_string();
+            }
             continue;
         }
         if !exists {
@@ -181,6 +190,10 @@ fn geoadd(args: &[String], sorted_sets: &SortedSets) -> String {
         let command = vec!["ZADD".to_string(), key.clone(), score, member.clone()];
         let _ = zadd(command, sorted_sets);
         current.insert(member.clone(), *point);
+        if increment {
+            geo_members().lock().unwrap().insert(key.clone(), current);
+            return bulk(&geo_score(*point).to_string());
+        }
     }
 
     geo_members().lock().unwrap().insert(key.clone(), current);

@@ -446,7 +446,13 @@ async fn main() {
 
                             is_multi = false;
 
-                            let reply = inbuilt::exec::exec(&mut qued_commands, &set_hash, &watched_keys, &key_versions);
+                            let reply = inbuilt::exec::exec(
+                                &mut qued_commands,
+                                &set_hash,
+                                &zadd_list,
+                                &watched_keys,
+                                &key_versions,
+                            );
                             watched_keys.clear();
 
                             let _ = stream.write_all( reply.as_bytes()).await;
