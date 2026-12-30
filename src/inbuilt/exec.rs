@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use super::increment::increment;
-use super::setbit::setbit;
+use super::setbit::{getbit, setbit};
 use super::set_get::set_get;
 use super::watch::{mark_modified, mark_set_modified, KeyVersions};
 
@@ -65,6 +65,11 @@ pub fn exec(qued_commands: &mut Vec<String>, set_hash: &Arc<Mutex<HashMap<String
                     }
                     out.push_str(&format!(":{original_bit}\r\n"));
                 }
+                Err(error) => out.push_str(&format!("-{error}\r\n")),
+            },
+
+            Some("GETBIT") => match getbit(&args, set_hash) {
+                Ok(bit) => out.push_str(&format!(":{bit}\r\n")),
                 Err(error) => out.push_str(&format!("-{error}\r\n")),
             },
 

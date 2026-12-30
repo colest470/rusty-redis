@@ -617,6 +617,19 @@ async fn main() {
                                 }
                             }
 
+                            "GETBIT" => {
+                                match inbuilt::setbit::getbit(&input_arg, &set_hash) {
+                                    Ok(bit) => {
+                                        let response = format!(":{bit}\r\n");
+                                        let _ = stream.write_all(response.as_bytes()).await;
+                                    }
+                                    Err(error) => {
+                                        let response = format!("-{error}\r\n");
+                                        let _ = stream.write_all(response.as_bytes()).await;
+                                    }
+                                }
+                            }
+
                             "INCR" => {
                                 match increment(
                                     input_arg.clone(),

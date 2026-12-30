@@ -37,3 +37,24 @@ pub fn setbit(
 
     Ok(original)
 }
+
+pub fn getbit(
+    args: &[String],
+    set_hash: &Arc<Mutex<HashMap<String, String>>>,
+) -> Result<u8, &'static str> {
+    if args.len() != 3 {
+        return Err("ERR wrong number of arguments for 'getbit' command");
+    }
+
+    let offset = args[2]
+        .parse::<u32>()
+        .map_err(|_| "ERR bit offset is not an integer or out of range")? as usize;
+    let byte_index = offset / 8;
+    let bit_mask = 1 << (7 - offset % 8);
+    let values = set_hash.lock().unwrap();
+
+    Ok(values
+        .get(&args[1])
+        .and_then(|value| value.as_bytes().get(byte_index))
+        .map_or(0, |byte| u8::from(byte & bit_mask != 0)))
+}
