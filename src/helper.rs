@@ -179,6 +179,20 @@ pub fn encode_resp_command(args: &[String]) -> String {
     out
 }
 
+pub fn encode_fields(fields: &[(String, Vec<String>)]) -> String {
+    let mut out = String::new();
+    out.push_str(&format!("*{}\r\n", fields.len()));
+    for (name, values) in fields {
+        out.push_str("*2\r\n");
+        out.push_str(&format!("${}\r\n{}\r\n", name.len(), name));
+        out.push_str(&format!("*{}\r\n", values.len()));
+        for v in values {
+            out.push_str(&format!("${}\r\n{}\r\n", v.len(), v));
+        }
+    }
+    out
+}
+
 pub fn append_args(args: &[String]) -> (bool, String, String, String) {
     let mut appendonly_bool: bool = false;
     let mut appenddirname = String::new();

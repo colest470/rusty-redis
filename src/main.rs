@@ -38,6 +38,7 @@ mod inbuilt {
     pub mod zrem;
     pub mod setbit;
     pub mod geo;
+    pub mod acl;
 }
 
 mod replica {
@@ -514,13 +515,9 @@ async fn main() {
                                 let _ = stream.write_all(reply.as_bytes()).await;
                             }
                             "ACL" => {
-                                if input_arg.len() == 2
-                                    && input_arg[1].eq_ignore_ascii_case("WHOAMI")
-                                {
-                                    let _ = stream.write_all(b"$7\r\ndefault\r\n").await;
-                                } else {
-                                    let _ = stream.write_all(b"-ERR syntax error\r\n").await;
-                                }
+                                let acl_string: String = inbuilt::acl::get_user(&input_arg);
+
+                                let _ = stream.write_all(acl_string.as_bytes()).await;
                             }
                             "CONFIG" => {
                                 let response = inbuilt::config::config_get(
