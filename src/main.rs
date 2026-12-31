@@ -513,6 +513,15 @@ async fn main() {
                                 let reply = inbuilt::info::info(&input_arg, is_replica);
                                 let _ = stream.write_all(reply.as_bytes()).await;
                             }
+                            "ACL" => {
+                                if input_arg.len() == 2
+                                    && input_arg[1].eq_ignore_ascii_case("WHOAMI")
+                                {
+                                    let _ = stream.write_all(b"$7\r\ndefault\r\n").await;
+                                } else {
+                                    let _ = stream.write_all(b"-ERR syntax error\r\n").await;
+                                }
+                            }
                             "CONFIG" => {
                                 let response = inbuilt::config::config_get(
                                     &input_arg,
