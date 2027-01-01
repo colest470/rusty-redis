@@ -11,3 +11,5 @@ thiserror = "1.0.32"                                # error handling
 tokio = { version = "1.23.0", features = ["full"] } # async networking
 rand = "0.9"
 procfs = "0.18.0"
+sha2 = "0.11.3"
+hex = "0.4.3"

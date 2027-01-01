@@ -4,6 +4,8 @@ use std::{io, thread};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
 use std::fs;
+use sha2::{Sha256, Digest};
+use hex;
 
 pub fn parse_command(input: &[u8]) -> Option<Vec<String>> {
     let mut parts = input.split(|&b| b == b'\n');
@@ -193,6 +195,13 @@ pub fn encode_fields(fields: &[(String, Vec<String>)]) -> String {
     out
 }
 
+pub fn sha256_hex(input: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(input);
+    let digest = hasher.finalize();
+    hex::encode(digest)
+}
+
 pub fn append_args(args: &[String]) -> (bool, String, String, String) {
     let mut appendonly_bool: bool = false;
     let mut appenddirname = String::new();
@@ -209,7 +218,7 @@ pub fn append_args(args: &[String]) -> (bool, String, String, String) {
                         "no" => appendonly_bool = false,
                         other => eprintln!("Invalid --appendonly value: {other}"),
                     }
-                    i += 1; // consume value
+                    i += 1;
                 }
             }
             "--appenddirname" => {

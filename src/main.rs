@@ -222,6 +222,7 @@ async fn main() {
     let key_versions: KeyVersions = Arc::new(Mutex::new(HashMap::new()));
     let subscriber_counts: Arc<Mutex<HashMap<String, usize>>> = Arc::new(Mutex::new(HashMap::new()));
     let zadd_list: Arc<Mutex<HashMap<String, Vec<Vec<String>>>>> = Arc::new(Mutex::new(HashMap::new()));
+    let user_password: Arc<Mutex<HashMap<String, String>>> = Arc::new(Mutex::new(HashMap::new()));
 
     let rdb_path = std::path::Path::new(&rdb_dir).join(&rdb_dbfilename);
     match inbuilt::rdb::load_strings(&rdb_path) {
@@ -317,6 +318,7 @@ async fn main() {
         let appendonly_bool = appendonly_bool;
         let appendfilename = appendfilename.clone();
         let appenddirname = appenddirname.clone();
+        let user_password = Arc::clone(&user_password);
 
         tokio::spawn(async move {
             let mut connection_state = ConnectionState::new(Arc::clone(&subscriber_counts));
@@ -515,9 +517,20 @@ async fn main() {
                                 let _ = stream.write_all(reply.as_bytes()).await;
                             }
                             "ACL" => {
-                                let acl_string: String = inbuilt::acl::get_user(&input_arg);
-
-                                let _ = stream.write_all(acl_string.as_bytes()).await;
+                                println!("ACL command received: {:?}", input_arg);
+                                if input_arg[1] == "GETUSER".to_owned() {
+                                    let acl_string = inbuilt::acl::get_user(&input_arg, &user_password);
+                                    let _ = stream.write_all(acl_string.as_bytes()).await;
+                                } else if input_arg[1] == "SETUSER".to_owned() {
+                                    match inbuilt::acl::set_user(&input_arg, &user_password) {
+                                        Some(s) => {
+                                            let _ = stream.write_all(s.as_bytes()).await;
+                                        }
+                                        None => {
+                                            let _ = stream.write_all(b"-ERR Failed to set user\r\n").await;
+                                        }
+                                    }
+                                }
                             }
                             "CONFIG" => {
                                 let response = inbuilt::config::config_get(
